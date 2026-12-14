@@ -31,7 +31,12 @@ export async function signIn(email, name, password) {
   let { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error && /invalid login credentials/i.test(error.message)) {
     const up = await sb.auth.signUp({ email, password });
-    if (up.error) return { ok: false, error: /already registered/i.test(up.error.message) ? 'Senha errada pra esse e-mail.' : up.error.message };
+    if (up.error) {
+      const m = up.error.message || '';
+      if (/already registered/i.test(m)) return { ok: false, error: 'Senha errada pra esse e-mail.' };
+      if (/rate limit/i.test(m)) return { ok: false, error: 'O Supabase ainda está tentando mandar e-mail de confirmação e bateu o limite grátis. Confira se "Confirm email" está DESLIGADO e salvo, ou crie a conta em Authentication > Users > Add user (marcando Auto Confirm User).' };
+      return { ok: false, error: m };
+    }
     if (!up.data.session) return { ok: false, error: 'Conta criada, mas o Supabase ainda pede confirmação por e-mail. Desligue "Confirm email" no painel.' };
     return { ok: true, created: true };
   }
