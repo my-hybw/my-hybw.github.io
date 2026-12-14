@@ -99,7 +99,12 @@ export async function migrateLocal(user, profile) {
 
 export async function strava(action, extra = {}) {
   if (!online) return null;
-  const { data, error } = await sb.functions.invoke('strava', { body: { action, ...extra } });
+  // A função pode ter sido criada como "strava" ou "Strava": tenta os dois.
+  let { data, error } = await sb.functions.invoke(strava.slug || 'strava', { body: { action, ...extra } });
+  if (error && !strava.slug && error.context && error.context.status === 404) {
+    ({ data, error } = await sb.functions.invoke('Strava', { body: { action, ...extra } }));
+    if (!error) strava.slug = 'Strava';
+  } else if (!error) strava.slug = strava.slug || 'strava';
   if (error) { let msg = error.message; try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch {} throw new Error(msg); }
   return data;
 }
