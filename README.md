@@ -1,4 +1,4 @@
-# Híbrido
+# MY-HYBW
 
 App gratuito (PWA) para atletas híbridos: avatar, treinos com RPE, exames, dieta, looks e apps conectados.
 

@@ -16,6 +16,15 @@ export const OUTFITS = [
   { name: 'Academia', desc: 'Regata, bermuda, tênis reto', top: '#4A5260', bot: '#2F3A4A', shoe: '#F2F4F7', sole: '#4A5260', topEnd: 238, botY: 226, botEnd: 298, sleeve: 0 },
   { name: 'Recovery', desc: 'Camiseta, legging clara, tênis', top: '#5AA9FF', bot: '#C4CAD3', shoe: '#F2F4F7', sole: '#5AA9FF', topEnd: 240, botY: 226, botEnd: 352, sleeve: 56 }
 ];
+// Cores inspiradas em cada marca (sem logos). Mesma ordem da lista de marcas do app.
+export const BRAND_STYLES = [
+  { name: 'Nike', tops: ['#111111', '#D7F205', '#F2F4F7', '#E4572E'], bot: '#111111', shoe: '#F2F4F7', sole: '#D7F205' },
+  { name: 'Adidas', tops: ['#F2F4F7', '#111111', '#1D4ED8', '#9CA3AF'], bot: '#111111', shoe: '#F2F4F7', sole: '#111111' },
+  { name: 'Asics', tops: ['#1E3A8A', '#F2F4F7', '#0EA5E9', '#F97316'], bot: '#0F172A', shoe: '#F2F4F7', sole: '#0EA5E9' },
+  { name: 'Puma', tops: ['#111111', '#F472B6', '#F2F4F7', '#DC2626'], bot: '#111111', shoe: '#F2F4F7', sole: '#F472B6' },
+  { name: 'Mizuno', tops: ['#1E40AF', '#F2F4F7', '#111827', '#38BDF8'], bot: '#111827', shoe: '#E5E7EB', sole: '#1E40AF' },
+  { name: 'Olympikus', tops: ['#F97316', '#111111', '#F2F4F7', '#16A34A'], bot: '#111111', shoe: '#F2F4F7', sole: '#F97316' }
+];
 export const EYE_SHAPES = [['Redondos', 9.5, 7, 3.4], ['Amendoados', 7, 6, 3], ['Sonolentos', 5, 4.6, 2.6]];
 export const EYE_COLORS = [['Castanho', '#5A3A22'], ['Preto', '#1B1F26'], ['Verde', '#3F7D4E'], ['Azul', '#3F73B0']];
 export const BROWS = [['Natural', 'M72 82 Q82 77 92 81 M108 81 Q118 77 128 82'], ['Arqueada', 'M72 84 Q80 73 93 79 M107 79 Q120 73 128 84'], ['Modo foco', 'M72 78 Q84 80 93 85 M107 85 Q116 80 128 78']];
@@ -26,7 +35,7 @@ export const MOUTHS = [
 ];
 export const BODY_KEYS = [['sh', 'Ombros'], ['wa', 'Cintura'], ['hi', 'Quadril'], ['th', 'Coxas'], ['ar', 'Braços']];
 export const PRESETS = [['Magra', { sh: 30, wa: 10, hi: 30, th: 20, ar: 20 }], ['Atlética', { sh: 60, wa: 30, hi: 45, th: 50, ar: 60 }], ['Curvilínea', { sh: 45, wa: 35, hi: 85, th: 75, ar: 45 }], ['Plus', { sh: 70, wa: 85, hi: 95, th: 90, ar: 80 }]];
-export const DEFAULT_AVATAR = { skin: 2, hair: 1, hairStyle: 0, eyes: 1, eyeColor: 0, brows: 1, mouth: 0, outfit: 0, body: { sh: 45, wa: 30, hi: 55, th: 45, ar: 40 } };
+export const DEFAULT_AVATAR = { brand: 0, brandStyle: true, skin: 2, hair: 1, hairStyle: 0, eyes: 1, eyeColor: 0, brows: 1, mouth: 0, outfit: 0, body: { sh: 45, wa: 30, hi: 55, th: 45, ar: 40 } };
 
 export const shade = (hex, p) => { const n = parseInt(hex.slice(1), 16); const f = (c) => Math.max(0, Math.min(255, Math.round(p < 0 ? c * (1 + p) : c + (255 - c) * p))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((c) => f(c).toString(16).padStart(2, '0')).join(''); };
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -45,7 +54,12 @@ export function avatarSVG(a, { width = 180, height = 335 } = {}) {
   const torso = `M92 146 L108 146 C${r1(100 + sh - 8)} 147 ${r1(100 + sh)} 151 ${r1(100 + sh)} 164 C${r1(100 + sh - 1)} 186 ${r1(100 + wa + 2)} 196 ${r1(100 + wa)} 212 C${r1(100 + wa)} 228 ${r1(100 + hi)} 236 ${r1(100 + hi)} 252 L${r1(100 + hi - 1)} 268 L${r1(100 - hi + 1)} 268 L${r1(100 - hi)} 252 C${r1(100 - hi)} 236 ${r1(100 - wa)} 228 ${r1(100 - wa)} 212 C${r1(100 - wa - 2)} 196 ${r1(100 - sh + 1)} 186 ${r1(100 - sh)} 164 C${r1(100 - sh)} 151 ${r1(100 - sh + 8)} 147 92 146 Z`;
   const shoe = (X) => `M${X(xL - 6)} 348 L${X(xL + 6)} 348 C${X(xL + 8)} 354 ${X(xL + 8)} 360 ${X(xL + 5)} 361 L${X(xL - 13)} 361 C${X(xL - 19)} 361 ${X(xL - 17)} 352 ${X(xL - 6)} 348 Z`;
   const sole = (X) => `M${X(xL - 17)} 359 L${X(xL + 7)} 359 L${X(xL + 6)} 364 L${X(xL - 15)} 364 Q${X(xL - 18)} 363 ${X(xL - 17)} 359 Z`;
-  const sk = SKINS[a.skin][1], hc = HAIRS[a.hair][1], hs = HAIR_STYLES[a.hairStyle], of = OUTFITS[a.outfit], es = EYE_SHAPES[a.eyes], mo = MOUTHS[a.mouth][1];
+  const of = { ...OUTFITS[a.outfit] };
+  const bs = a.brandStyle && BRAND_STYLES[a.brand];
+  if (bs) { of.top = bs.tops[a.outfit % bs.tops.length]; of.bot = bs.bot; of.shoe = bs.shoe; of.sole = bs.sole; }
+  if (a.topHex) of.top = a.topHex;
+  if (a.botHex) of.bot = a.botHex;
+  const sk = a.skinHex || SKINS[a.skin][1], hc = a.hairHex || HAIRS[a.hair][1], hs = HAIR_STYLES[a.hairStyle], es = EYE_SHAPES[a.eyes], mo = MOUTHS[a.mouth][1];
   const ly = 98 - es[1], wide = Math.max(hi, sh);
   const eye = EYE_COLORS[a.eyeColor][1];
   const skL = shade(sk, 0.22), skD = shade(sk, -0.2), hL = shade(hc, 0.35), hD = shade(hc, -0.4);
@@ -102,6 +116,6 @@ ${mo.shine ? `<path d="${mo.shine}" fill="#FFF" opacity="0.35"/>` : ''}
 }
 
 export function hairThumb(style, a) {
-  const hc = HAIRS[a.hair][1], sk = SKINS[a.skin][1];
+  const hc = a.hairHex || HAIRS[a.hair][1], sk = a.skinHex || SKINS[a.skin][1];
   return `<svg width="52" height="52" viewBox="28 12 144 150" aria-hidden="true"><path d="${style.back}" fill="${hc}"/><ellipse cx="100" cy="92" rx="44" ry="50" fill="${sk}"/><path d="${style.front}" fill="${hc}"/></svg>`;
 }

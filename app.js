@@ -1,5 +1,5 @@
 import * as db from './data.js';
-import { avatarSVG, hairThumb, SKINS, HAIRS, HAIR_STYLES, OUTFITS, EYE_SHAPES, EYE_COLORS, BROWS, MOUTHS, BODY_KEYS, PRESETS, DEFAULT_AVATAR } from './avatar.js';
+import { BRAND_STYLES, avatarSVG, hairThumb, SKINS, HAIRS, HAIR_STYLES, OUTFITS, EYE_SHAPES, EYE_COLORS, BROWS, MOUTHS, BODY_KEYS, PRESETS, DEFAULT_AVATAR } from './avatar.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,10 +38,13 @@ const APPS = (() => {
   ].map((x) => ({ ...x, href: A ? x.a : I ? x.i : x.w }));
 })();
 
-const icon = (d, color = 'currentColor', size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const icon = (d, color = 'currentColor', size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" style="stroke:${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const TABS = [['home', 'Início', 'M3 11l9-8 9 8M5 10v10h14V10'], ['treino', 'Treino', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12'], ['saude', 'Saúde', 'M3 12h4l2-5 4 10 2-5h6'], ['dieta', 'Dieta', 'M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-2 2-2 7 0 9v9'], ['looks', 'Looks', 'M8 3l4 3 4-3 5 4-3 4-2-1v11H8V10l-2 1-3-4z']];
 const TITLES = { home: ['Seu personagem', 'Início'], treino: ['Diário de treino', 'Treino'], saude: ['Seus exames', 'Saúde'], dieta: ['Plano alimentar', 'Dieta'], looks: ['Monte seu look', 'Looks'] };
 
+const ACCENTS = [['Lima', '#C6F432'], ['Laranja', '#FF9A62'], ['Rosa', '#F28DB2'], ['Azul', '#5AA9FF'], ['Lilás', '#B69CFF'], ['Branco', '#F2F4F7']];
+const applyAccent = () => { const c = (S.profile && S.profile.avatar && S.profile.avatar.accent) || '#C6F432'; document.documentElement.style.setProperty('--lime', c); };
+const hex = (r, g, b) => '#' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
 const level = (xp) => Math.floor(xp / 250) + 1;
 const weekStart = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - day); return d; };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -61,7 +64,7 @@ function missions() {
 // ---------- telas ----------
 function viewLogin() {
   return `<main class="login">
-  <div class="cover"><img src="img/capa-forca.jpg" alt=""><div class="cover-txt">${icon('M13 2 4 14h7l-1 8 9-12h-7z', '#C6F432', 34)}<h1>HÍBRIDO</h1><p>Força. Corrida. Hyrox.<br>Seu treino vira jogo, com o seu time.</p></div></div>
+  <div class="cover"><img src="img/capa-forca.jpg" alt=""><div class="cover-txt">${icon('M13 2 4 14h7l-1 8 9-12h-7z', 'var(--lime)', 34)}<h1>MY-HYBW</h1><p>Força. Corrida. Hyrox.<br>Seu treino vira jogo, com o seu time.</p></div></div>
   <form class="card" data-form="login">
     <label>Como quer ser chamada(o)?<input name="name" required maxlength="30" placeholder="Seu nome"></label>
     ${db.online ? '<label>Seu e-mail<input name="email" type="email" required placeholder="voce@email.com"></label>' : ''}
@@ -93,6 +96,7 @@ function viewHome() {
   ${db.online ? '' : '<p class="hint pad">O ranking com o time aparece quando o app estiver ligado ao servidor.</p>'}</div>
   <div class="sect"><h2>Seus apps</h2><small>abre o app ou a loja</small></div>
   <div class="grid2">${APPS.map((x) => `<div class="card app"><div class="row gap"><span class="appicon" style="background:${x.color}">${x.ini}</span><div class="col"><b>${x.name}</b><small>${x.desc}</small></div></div><a class="btn" href="${x.href}" target="_blank" rel="noopener">Abrir app</a></div>`).join('')}</div>
+  <section class="card col gap"><h2>Cor do app</h2><div class="swatches">${ACCENTS.map(([n, c]) => `<button class="sw ${(p.avatar.accent || '#C6F432') === c ? 'on' : ''}" aria-label="${n}" data-a="accent" data-v="${c}"><span style="background:${c}"></span></button>`).join('')}</div></section>
   <button class="ghost" data-a="logout">Sair</button>`;
 }
 
@@ -103,10 +107,16 @@ function editor() {
   let body = '';
   if (S.cat === 'corpo') body = `<small>Biotipo rápido</small><div class="chips">${PRESETS.map((p, i) => `<button class="chip" data-a="preset" data-v="${i}">${p[0]}</button>`).join('')}</div>
     <small>Ajuste fino das medidas</small>${BODY_KEYS.map(([k, l]) => `<label class="slider"><span>${l}</span><input type="range" min="0" max="100" value="${a.body[k]}" data-body="${k}"></label>`).join('')}`;
-  if (S.cat === 'pele') body = `<small>Tom de pele</small>${sw(SKINS, 'skin')}`;
+  if (S.cat === 'pele') body = `<small>Tom de pele</small>${sw(SKINS, 'skin')}${a.skinHex ? `<small>Usando o tom tirado da sua foto <span class="dot" style="background:${a.skinHex}"></span></small>` : ''}
+    <div class="photo col gap"><b>Deixar o avatar parecido com você</b><small>Escolha uma foto sua. Ela fica só no seu celular, não é enviada pra lugar nenhum.</small>
+    <label class="ghost filebtn">${S.photo ? 'Trocar foto' : 'Escolher foto'}<input type="file" accept="image/*" data-photo hidden></label>
+    ${S.photo ? `<div class="chips"><button class="chip ${S.pick === 'skin' ? 'on' : ''}" data-a="pick" data-v="skin">Tocar na pele</button><button class="chip ${S.pick === 'hair' ? 'on' : ''}" data-a="pick" data-v="hair">Tocar no cabelo</button></div>
+    <small>${S.pick === 'hair' ? 'Toque no seu cabelo na foto.' : 'Toque na sua pele na foto (bochecha ou testa funcionam bem).'}</small><img class="pickimg" src="${S.photo}" alt="Sua foto" data-pickimg>` : ''}</div>`;
   if (S.cat === 'cabelo') body = `<small>Estilo: ${HAIR_STYLES[a.hairStyle].name}</small><div class="swatches">${HAIR_STYLES.map((h, i) => `<button class="sw tall ${a.hairStyle === i ? 'on' : ''}" aria-label="${h.name}" data-a="set" data-k="hairStyle" data-v="${i}">${hairThumb(h, a)}</button>`).join('')}</div><small>Cor</small>${sw(HAIRS, 'hair')}`;
   if (S.cat === 'rosto') body = `<small>Olhos</small>${chips(EYE_SHAPES, 'eyes')}<small>Cor dos olhos</small>${sw(EYE_COLORS, 'eyeColor')}<small>Sobrancelhas</small>${chips(BROWS, 'brows')}<small>Boca</small>${chips(MOUTHS, 'mouth')}`;
-  if (S.cat === 'roupa') body = OUTFITS.map((o, i) => `<button class="outfit ${a.outfit === i ? 'on' : ''}" data-a="set" data-k="outfit" data-v="${i}"><span class="grow col"><b>${o.name}</b><small>${o.desc}</small></span><i style="background:${o.top}"></i><i style="background:${o.bot}"></i><i style="background:${o.shoe}"></i></button>`).join('');
+  if (S.cat === 'roupa') body = `<button class="outfit ${a.brandStyle ? 'on' : ''}" data-a="brandstyle"><span class="grow col"><b>Cores da minha marca: ${BRAND_STYLES[S.profile.brand || 0].name}</b><small>${a.brandStyle ? 'Ligado. Troque a marca na aba Looks.' : 'Desligado. Toque pra ligar.'}</small></span></button>
+    <div class="grid2"><label>Cor de cima<input type="color" value="${a.topHex || '#C6F432'}" data-color="topHex"></label><label>Cor de baixo<input type="color" value="${a.botHex || '#1E2229'}" data-color="botHex"></label></div>
+    ${a.topHex || a.botHex ? '<button class="ghost" data-a="resetcolors">Voltar às cores do look</button>' : ''}<small>Estilo do look</small>` + OUTFITS.map((o, i) => `<button class="outfit ${a.outfit === i ? 'on' : ''}" data-a="set" data-k="outfit" data-v="${i}"><span class="grow col"><b>${o.name}</b><small>${o.desc}</small></span><i style="background:${o.top}"></i><i style="background:${o.bot}"></i><i style="background:${o.shoe}"></i></button>`).join('');
   return `<div class="col gap"><div class="tabs5">${[['corpo', 'Corpo'], ['pele', 'Pele'], ['cabelo', 'Cabelo'], ['rosto', 'Rosto'], ['roupa', 'Roupa']].map(([k, l]) => `<button class="${chip(S.cat === k)}" data-a="cat" data-v="${k}">${l}</button>`).join('')}</div>
   <div class="col gap">${body}</div>
   <div class="row gap"><button class="ghost grow" data-a="cancel">Cancelar</button><button class="primary grow" data-a="save-avatar">Salvar avatar</button></div></div>`;
@@ -184,7 +194,7 @@ function render() {
   if (!S.user || !S.profile) { $app.innerHTML = viewLogin(); return; }
   const [kick, title] = TITLES[S.tab];
   const views = { home: viewHome, treino: viewTreino, saude: viewSaude, dieta: viewDieta, looks: viewLooks };
-  $app.innerHTML = `<header><div class="col"><small class="kick">${kick}</small><h1>${title}</h1></div><span class="pill">${icon('M13 2 4 14h7l-1 8 9-12h-7z', '#C6F432', 16)} ${fmt(S.profile.xp, 0)} XP</span></header>
+  $app.innerHTML = `<header><div class="col"><small class="kick">${kick}</small><h1>${title}</h1></div><span class="pill">${icon('M13 2 4 14h7l-1 8 9-12h-7z', 'var(--lime)', 16)} ${fmt(S.profile.xp, 0)} XP</span></header>
   <main id="main">${S.msg ? `<div class="toast">${esc(S.msg)}</div>` : ''}${views[S.tab]()}</main>
   <nav>${TABS.map(([k, l, d]) => `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${icon(d)}<span>${l}</span></button>`).join('')}</nav>`;
 }
@@ -198,20 +208,34 @@ async function refresh() {
 
 // ---------- eventos ----------
 document.addEventListener('click', async (e) => {
+  const im = e.target.closest('[data-pickimg]');
+  if (im && S.photoImg && S.draft) {
+    const r = im.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * S.photoImg.naturalWidth, y = (e.clientY - r.top) / r.height * S.photoImg.naturalHeight;
+    const c = document.createElement('canvas'); c.width = 9; c.height = 9; const g = c.getContext('2d');
+    g.drawImage(S.photoImg, x - 4, y - 4, 9, 9, 0, 0, 9, 9); const d = g.getImageData(0, 0, 9, 9).data; let R = 0, G = 0, B = 0;
+    for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; } const n = d.length / 4;
+    const col = hex(R / n, G / n, B / n);
+    if (S.pick === 'hair') S.draft.hairHex = col; else { S.draft.skinHex = col; S.pick = 'hair'; }
+    render(); return;
+  }
   const t = e.target.closest('[data-a]'); if (!t) return;
   const a = t.dataset.a, v = t.dataset.v;
   if (a === 'tab') { S.tab = v; S.editing = false; render(); window.scrollTo(0, 0); return; }
-  if (a === 'edit') { S.editing = true; S.draft = structuredClone({ ...DEFAULT_AVATAR, ...S.profile.avatar }); render(); return; }
+  if (a === 'edit') { S.editing = true; S.draft = structuredClone({ ...DEFAULT_AVATAR, ...S.profile.avatar, brand: S.profile.brand || 0 }); render(); return; }
   if (a === 'cancel') { S.editing = false; S.draft = null; render(); return; }
   if (a === 'cat') { S.cat = v; render(); return; }
-  if (a === 'set') { S.draft[t.dataset.k] = Number(v); render(); return; }
+  if (a === 'set') { const k = t.dataset.k; S.draft[k] = Number(v); if (k === 'skin') delete S.draft.skinHex; if (k === 'hair') delete S.draft.hairHex; render(); return; }
+  if (a === 'pick') { S.pick = v; render(); return; }
+  if (a === 'brandstyle') { S.draft.brandStyle = !S.draft.brandStyle; render(); return; }
+  if (a === 'resetcolors') { delete S.draft.topHex; delete S.draft.botHex; render(); return; }
+  if (a === 'accent') { S.profile.avatar = { ...S.profile.avatar, accent: v }; applyAccent(); await db.saveProfile(S.profile); render(); return; }
   if (a === 'preset') { S.draft.body = { ...PRESETS[Number(v)][1] }; render(); return; }
   if (a === 'save-avatar') { S.profile.avatar = S.draft; S.editing = false; S.draft = null; await db.saveProfile(S.profile); S.rank = await db.ranking(S.profile); toast('Avatar salvo!'); return; }
   if (a === 'kind') { S.kind = v; render(); return; }
   if (a === 'rpe') { S.rpe = Number(v); render(); return; }
   if (a === 'etype') { S.examType = v; render(); return; }
   if (a === 'recipe') { S.recipe = Number(v); render(); return; }
-  if (a === 'brand') { S.profile.brand = Number(v); await db.saveProfile(S.profile); render(); return; }
+  if (a === 'brand') { S.profile.brand = Number(v); S.profile.avatar = { ...S.profile.avatar, brand: Number(v) }; await db.saveProfile(S.profile); render(); return; }
   if (a === 'wear') { S.profile.avatar = { ...S.profile.avatar, outfit: Number(v) }; await db.saveProfile(S.profile); toast('Look aplicado no avatar!'); return; }
   if (a === 'del-w') {
     const w = S.workouts.find((x) => String(x.id) === v); if (!w || !confirm('Apagar este treino?')) return;
@@ -221,7 +245,18 @@ document.addEventListener('click', async (e) => {
   if (a === 'logout') { if (!confirm(db.online ? 'Sair da conta?' : 'Sair apaga os dados deste aparelho. Continuar?')) return; await db.signOut(); S.user = null; S.profile = null; render(); }
 });
 
+document.addEventListener('change', (e) => {
+  if (!e.target.matches('[data-photo]') || !e.target.files[0]) return;
+  const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = () => {
+    const sc = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.photo = c.toDataURL('image/jpeg', 0.85);
+    const small = new Image(); small.onload = () => { S.photoImg = small; S.pick = 'skin'; render(); }; small.src = S.photo; }; img.src = rd.result; };
+  rd.readAsDataURL(e.target.files[0]);
+});
+
 document.addEventListener('input', (e) => {
+  const ck = e.target.dataset && e.target.dataset.color;
+  if (ck && S.draft) { S.draft[ck] = e.target.value; const st = document.getElementById('stage'); if (st) st.firstElementChild.outerHTML = stage(); return; }
   const k = e.target.dataset && e.target.dataset.body; if (!k || !S.draft) return;
   S.draft.body = { ...S.draft.body, [k]: Number(e.target.value) };
   const st = document.getElementById('stage'); if (st) st.firstElementChild.outerHTML = stage();
@@ -263,7 +298,7 @@ async function boot() {
     await db.init();
     if (!boot.sub) { boot.sub = true; db.onAuthChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') boot(); }); }
     S.user = await db.currentUser();
-    if (S.user) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}) }; await refresh(); }
+    if (S.user) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); }
   } catch (err) { S.msg = 'Não consegui conectar: ' + (err.message || err); }
   S.loading = false; S.msg = S.msg || ''; render();
 }
