@@ -25,12 +25,14 @@ Deno.serve(async (req) => {
   const CID = Deno.env.get('STRAVA_CLIENT_ID'), SEC = Deno.env.get('STRAVA_CLIENT_SECRET');
   const token = async (params: Record<string, unknown>) => {
     const r = await fetch('https://www.strava.com/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: CID, client_secret: SEC, ...params }) });
-    if (!r.ok) throw new Error('Strava recusou o login (' + r.status + ')');
+    if (!r.ok) { let d = ''; try { d = JSON.stringify(await r.json()); } catch { /* */ } throw new Error('Strava recusou o login (' + r.status + '). Confira o STRAVA_CLIENT_SECRET. ' + d); }
     return r.json();
   };
   try {
+    if (!CID || !SEC) throw new Error('Faltam os secrets STRAVA_CLIENT_ID e/ou STRAVA_CLIENT_SECRET no Supabase (Edge Functions > Secrets).');
     if (body.action === 'status') {
-      const { data } = await admin.from('strava_links').select('last_sync').eq('user_id', user.id).maybeSingle();
+      const { data, error } = await admin.from('strava_links').select('last_sync').eq('user_id', user.id).maybeSingle();
+      if (error) throw new Error('Tabela strava_links não encontrada: rode o supabase-strava.sql no SQL Editor. (' + error.message + ')');
       return json({ connected: !!data, last_sync: data?.last_sync ?? null });
     }
     if (body.action === 'disconnect') {
@@ -39,10 +41,11 @@ Deno.serve(async (req) => {
     }
     if (body.action === 'connect') {
       const t = await token({ code: body.code, grant_type: 'authorization_code' });
-      await admin.from('strava_links').upsert({
+      const { error: upErr } = await admin.from('strava_links').upsert({
         user_id: user.id, athlete_id: t.athlete?.id ?? null, access_token: t.access_token, refresh_token: t.refresh_token,
         expires_at: t.expires_at, last_sync: Math.floor(Date.now() / 1000) - 60 * 86400,
       });
+      if (upErr) throw new Error('Não consegui salvar a conexão: rode o supabase-strava.sql no SQL Editor. (' + upErr.message + ')');
     }
     // sincroniza (também logo depois de conectar)
     let { data: link } = await admin.from('strava_links').select('*').eq('user_id', user.id).maybeSingle();

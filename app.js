@@ -49,14 +49,14 @@ const applyAccent = () => { const c = (S.profile && S.profile.avatar && S.profil
 const hex = (r, g, b) => '#' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
 const stravaAuthUrl = () => 'https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: STRAVA_CLIENT_ID, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'activity:read_all' });
 async function stravaRun(action, extra, silent) {
-  S.stravaBusy = true; render();
+  S.stravaBusy = true; S.stravaErr = ''; render();
   try {
     const r = await db.strava(action, extra); S.strava = r;
     if (r && r.xp) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; await refresh(); }
     S.stravaBusy = false;
     if (silent && !(r && r.added)) render(); else if (action !== 'status') toast(r && r.added ? `${r.added} treinos do Strava! +${r.xp} XP` : r && r.connected ? 'Strava em dia, nenhum treino novo.' : 'Strava desconectado.');
     else render();
-  } catch (err) { S.stravaBusy = false; toast('Strava: ' + (err.message || err)); }
+  } catch (err) { S.stravaBusy = false; S.stravaErr = String(err.message || err); toast('Strava: ' + S.stravaErr); }
 }
 const level = (xp) => Math.floor(xp / 250) + 1;
 const weekStart = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - day); return d; };
@@ -159,7 +159,7 @@ function viewTreino() {
     ${S.strava && S.strava.connected ? `<small>Seus treinos do Strava (e do Apple Watch, se ele manda pro Strava) entram sozinhos quando você abre o app.</small>
       <div class="row gap"><button class="primary grow" data-a="strava-sync">${S.stravaBusy ? 'Sincronizando…' : 'Sincronizar agora'}</button><button class="ghost" data-a="strava-off">Desconectar</button></div>`
     : `<small>Conecte uma vez e os treinos do Strava entram sozinhos. Funciona com o Apple Watch quando ele está ligado ao Strava.</small>
-      <a class="btn strava" href="${stravaAuthUrl()}">Conectar com Strava</a>`}</section>` : ''}
+      <a class="btn strava" href="${stravaAuthUrl()}">Conectar com Strava</a>`}${S.stravaErr ? `<small style="color:#ff9a62">Erro: ${S.stravaErr.replace(/</g,'&lt;')}</small>` : ''}</section>` : ''}
   <section class="card col gap"><h2>Importar do Apple Watch</h2>
     <small>Os treinos do relógio ficam no app Saúde do iPhone. Pra trazer pra cá:</small>
     <ol class="steps"><li>Abra o app <b>Saúde</b> e toque na sua foto, lá em cima.</li><li>Toque em <b>Exportar Todos os Dados de Saúde</b> e salve em <b>Arquivos</b>. Pode levar alguns minutos.</li><li>Volte aqui, toque no botão abaixo e escolha o arquivo <b>exportar.zip</b>.</li></ol>
@@ -420,7 +420,7 @@ async function boot() {
     const qs = new URLSearchParams(location.search);
     if (qs.get('code') && (qs.get('scope') || '').includes('activity')) { history.replaceState(null, '', location.pathname); S.tab = 'treino'; stravaRun('connect', { code: qs.get('code') }); }
     else if (qs.get('error')) { history.replaceState(null, '', location.pathname); toast('Conexão com o Strava cancelada.'); }
-    else db.strava('status').then((r) => { S.strava = r; if (r && r.connected && (!r.last_sync || Date.now() / 1000 - r.last_sync > 3600)) stravaRun('sync', {}, true); else render(); }).catch(() => {});
+    else db.strava('status').then((r) => { S.strava = r; if (r && r.connected && (!r.last_sync || Date.now() / 1000 - r.last_sync > 3600)) stravaRun('sync', {}, true); else render(); }).catch((e) => { S.stravaErr = String(e.message || e); render(); });
   }
 }
 boot();
