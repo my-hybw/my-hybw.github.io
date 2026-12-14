@@ -25,10 +25,16 @@ export async function currentUser() {
 
 export function onAuthChange(cb) { if (online) sb.auth.onAuthStateChange((ev) => setTimeout(() => cb(ev), 0)); }
 
-export async function signIn(email, name) {
+export async function signIn(email, name, password) {
   if (!online) { const d = lget(); d.profile = blankProfile('local', name); d.workouts = []; d.exams = []; lset(d); return { ok: true, local: true }; }
   localStorage.setItem('hyb_pending_name', name || '');
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } });
+  let { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error && /invalid login credentials/i.test(error.message)) {
+    const up = await sb.auth.signUp({ email, password });
+    if (up.error) return { ok: false, error: /already registered/i.test(up.error.message) ? 'Senha errada pra esse e-mail.' : up.error.message };
+    if (!up.data.session) return { ok: false, error: 'Conta criada, mas o Supabase ainda pede confirmação por e-mail. Desligue "Confirm email" no painel.' };
+    return { ok: true, created: true };
+  }
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 

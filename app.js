@@ -78,18 +78,12 @@ function missions() {
 function viewLogin() {
   return `<main class="login">
   <div class="cover"><img src="img/capa-forca.jpg" alt=""><div class="cover-txt">${icon('M13 2 4 14h7l-1 8 9-12h-7z', 'var(--lime)', 34)}<h1>MY-HYBW</h1><p>Força. Corrida. Hyrox.<br>Seu treino vira jogo, com o seu time.</p></div></div>
-  ${S.otpEmail ? `<form class="card" data-form="otp">
-    <label>Código que chegou no seu e-mail<input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" placeholder="123456"></label>
-    <button class="primary" type="submit">Entrar</button>
-    ${S.msg ? `<p class="msg">${esc(S.msg)}</p>` : ''}
-    <p class="hint">Mandamos pra ${esc(S.otpEmail)}. Não chegou? Olhe o spam ou <button type="button" class="linkbtn" data-a="otp-back">use outro e-mail</button>.</p>
-  </form>` : ''}
-  <form class="card ${S.otpEmail ? 'hidden' : ''}" data-form="login">
+  <form class="card" data-form="login">
     <label>Como quer ser chamada(o)?<input name="name" required maxlength="30" placeholder="Seu nome"></label>
-    ${db.online ? '<label>Seu e-mail<input name="email" type="email" required placeholder="voce@email.com"></label>' : ''}
-    <button class="primary" type="submit">${db.online ? 'Receber código de acesso' : 'Começar'}</button>
+    ${db.online ? '<label>Seu e-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@email.com"></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="mínimo 6 caracteres"></label>' : ''}
+    <button class="primary" type="submit">${db.online ? 'Entrar' : 'Começar'}</button>
     ${S.msg ? `<p class="msg">${esc(S.msg)}</p>` : ''}
-    ${db.online ? '<p class="hint">Sem senha: enviamos um código pro seu e-mail.</p>' : '<p class="hint">Modo de teste: seus dados ficam salvos só neste aparelho.</p>'}
+    ${db.online ? '<p class="hint">Primeira vez? É só escolher uma senha que a conta é criada na hora.</p>' : '<p class="hint">Modo de teste: seus dados ficam salvos só neste aparelho.</p>'}
   </form></main>`;
 }
 
@@ -263,7 +257,6 @@ document.addEventListener('click', async (e) => {
   if (a === 'toggleimg') { S.draft.useDrawn = !S.draft.useDrawn; render(); return; }
   if (a === 'strava-sync') { stravaRun('sync'); return; }
   if (a === 'strava-off') { if (confirm('Desconectar o Strava?')) stravaRun('disconnect'); return; }
-  if (a === 'otp-back') { S.otpEmail = null; S.msg = ''; render(); return; }
   if (a === 'pick') { S.pick = v; render(); return; }
   if (a === 'brandstyle') { S.draft.brandStyle = !S.draft.brandStyle; render(); return; }
   if (a === 'resetcolors') { delete S.draft.topHex; delete S.draft.botHex; render(); return; }
@@ -389,15 +382,10 @@ document.addEventListener('submit', async (e) => {
   const fd = Object.fromEntries(new FormData(f));
   try {
     if (f.dataset.form === 'login') {
-      const r = await db.signIn(fd.email, fd.name.trim());
+      const r = await db.signIn((fd.email || '').trim(), fd.name.trim(), fd.password);
       if (!r.ok) { S.msg = 'Não deu certo: ' + r.error; render(); return; }
       if (r.local) { await boot(); return; }
-      S.otpEmail = fd.email.trim(); S.msg = ''; render(); return;
-    }
-    if (f.dataset.form === 'otp') {
-      const r = await db.verifyCode(S.otpEmail, fd.code.trim());
-      if (!r.ok) { S.msg = 'Código inválido ou vencido. Confira ou peça outro.'; render(); return; }
-      S.otpEmail = null; S.msg = ''; await boot(); return;
+      S.msg = ''; await boot(); return;
     }
     if (f.dataset.form === 'workout') {
       const dur = Number(fd.duration), xp = 40 + S.rpe * 8 + Math.min(60, Math.round(dur / 2));
