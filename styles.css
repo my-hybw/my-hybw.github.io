@@ -71,3 +71,5 @@ input[type=color]{padding:4px;height:46px}
 .photo-cta{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-size:14px;background:var(--lime);color:#0F1217;font-weight:700;min-height:50px;border-radius:14px}
 .row + .row{margin-top:10px}
 .steps{margin:0;padding-left:20px;color:var(--soft);display:flex;flex-direction:column;gap:4px;font-size:13px}
+.aiimg{object-fit:contain;object-position:50% 100%;display:block}.mini .aiimg{object-fit:cover;object-position:50% 0}
+.filebtn2{display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;background:var(--card2);color:var(--text);font-weight:600;min-height:46px;border-radius:14px}

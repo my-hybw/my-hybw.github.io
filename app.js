@@ -75,8 +75,10 @@ function viewLogin() {
   </form></main>`;
 }
 
+const avImg = (a, w, h) => a.image && !a.useDrawn ? `<img class="aiimg" src="${a.image}" alt="Avatar" style="width:${w}px;height:${h}px">` : avatarSVG(a, { width: w, height: h });
 function stage() {
   const a = S.draft || S.profile.avatar;
+  if (a.image && !a.useDrawn) return S.editing ? avImg(a, 200, 260) : avImg(a, 300, 350);
   return S.editing ? avatarSVG(a, { width: 140, height: 260 }) : avatarSVG(a, { width: 180, height: 335 });
 }
 
@@ -94,7 +96,7 @@ function viewHome() {
   <div class="sect"><h2>Missões da semana</h2><small>${ms.filter((m) => m.done).length}/${ms.length} feitas</small></div>
   ${ms.map((m) => `<div class="item"><span class="check ${m.done ? 'on' : ''}">${icon('M5 12l5 5 9-10', '#0F1217', 14)}</span><div class="grow col"><b>${m.t}</b><div class="bar thin"><i style="width:${m.pct}%"></i></div></div><small>${fmt(m.v)}${m.u}/${m.goal}${m.u}</small></div>`).join('')}
   <div class="sect"><h2>Ranking do time</h2><small>XP total</small></div>
-  <div class="card list">${S.rank.map((r, i) => `<div class="rank"><span class="pos ${i === 0 ? 'gold' : ''}">${i + 1}</span><span class="mini">${avatarSVG(r.avatar || DEFAULT_AVATAR, { width: 30, height: 56 })}</span><span class="grow ${r.me ? 'me' : ''}">${esc(r.name)}${r.me ? ' (você)' : ''}</span><b>${fmt(r.xp, 0)} XP</b></div>`).join('')}
+  <div class="card list">${S.rank.map((r, i) => `<div class="rank"><span class="pos ${i === 0 ? 'gold' : ''}">${i + 1}</span><span class="mini">${avImg(r.avatar || DEFAULT_AVATAR, 30, 56)}</span><span class="grow ${r.me ? 'me' : ''}">${esc(r.name)}${r.me ? ' (você)' : ''}</span><b>${fmt(r.xp, 0)} XP</b></div>`).join('')}
   ${db.online ? '' : '<p class="hint pad">O ranking com o time aparece quando o app estiver ligado ao servidor.</p>'}</div>
   <div class="sect"><h2>Seus apps</h2><small>abre o app ou a loja</small></div>
   <div class="grid2">${APPS.map((x) => `<div class="card app"><div class="row gap"><span class="appicon" style="background:${x.color}">${x.ini}</span><div class="col"><b>${x.name}</b><small>${x.desc}</small></div></div><a class="btn" href="${x.href}" target="_blank" rel="noopener">Abrir app</a></div>`).join('')}</div>
@@ -113,13 +115,15 @@ function editor() {
     <div class="photo col gap"><b>Deixar o avatar parecido com você</b><small>Escolha uma foto sua. Ela fica só no seu celular, não é enviada pra lugar nenhum.</small>
     <label class="ghost filebtn">${S.photo ? 'Trocar foto' : 'Escolher foto'}<input type="file" accept="image/*" data-photo hidden></label>
     ${S.photo ? `<div class="chips"><button class="chip ${S.pick === 'skin' ? 'on' : ''}" data-a="pick" data-v="skin">Tocar na pele</button><button class="chip ${S.pick === 'hair' ? 'on' : ''}" data-a="pick" data-v="hair">Tocar no cabelo</button></div>
-    <small>${S.pick === 'hair' ? 'Toque no seu cabelo na foto.' : 'Toque na sua pele na foto (bochecha ou testa funcionam bem).'}</small><img class="pickimg" src="${S.photo}" alt="Sua foto" data-pickimg>` : ''}</div>`;
+    <small>Já peguei as cores automaticamente. Ficou diferente? ${S.pick === 'hair' ? 'Toque no seu cabelo na foto.' : 'Toque na sua pele na foto (bochecha ou testa) e depois no cabelo.'} Depois toque em Salvar avatar.</small><img class="pickimg" src="${S.photo}" alt="Sua foto" data-pickimg>` : ''}</div>`;
   if (S.cat === 'cabelo') body = `<small>Estilo: ${HAIR_STYLES[a.hairStyle].name}</small><div class="swatches">${HAIR_STYLES.map((h, i) => `<button class="sw tall ${a.hairStyle === i ? 'on' : ''}" aria-label="${h.name}" data-a="set" data-k="hairStyle" data-v="${i}">${hairThumb(h, a)}</button>`).join('')}</div><small>Cor</small>${sw(HAIRS, 'hair')}`;
   if (S.cat === 'rosto') body = `<small>Olhos</small>${chips(EYE_SHAPES, 'eyes')}<small>Cor dos olhos</small>${sw(EYE_COLORS, 'eyeColor')}<small>Sobrancelhas</small>${chips(BROWS, 'brows')}<small>Boca</small>${chips(MOUTHS, 'mouth')}`;
   if (S.cat === 'roupa') body = `<button class="outfit ${a.brandStyle ? 'on' : ''}" data-a="brandstyle"><span class="grow col"><b>Cores da minha marca: ${BRAND_STYLES[S.profile.brand || 0].name}</b><small>${a.brandStyle ? 'Ligado. Troque a marca na aba Looks.' : 'Desligado. Toque pra ligar.'}</small></span></button>
     <div class="grid2"><label>Cor de cima<input type="color" value="${a.topHex || '#C6F432'}" data-color="topHex"></label><label>Cor de baixo<input type="color" value="${a.botHex || '#1E2229'}" data-color="botHex"></label></div>
     ${a.topHex || a.botHex ? '<button class="ghost" data-a="resetcolors">Voltar às cores do look</button>' : ''}<small>Estilo do look</small>` + OUTFITS.map((o, i) => `<button class="outfit ${a.outfit === i ? 'on' : ''}" data-a="set" data-k="outfit" data-v="${i}"><span class="grow col"><b>${o.name}</b><small>${o.desc}</small></span><i style="background:${o.top}"></i><i style="background:${o.bot}"></i><i style="background:${o.shoe}"></i></button>`).join('');
-  return `<div class="col gap"><label class="primary filebtn photo-cta">${icon('M4 8h3l2-3h6l2 3h3v11H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'currentColor', 20)} Usar minha foto pra parecer comigo<input type="file" accept="image/*" data-photo hidden></label><div class="tabs5">${[['corpo', 'Corpo'], ['pele', 'Pele'], ['cabelo', 'Cabelo'], ['rosto', 'Rosto'], ['roupa', 'Roupa']].map(([k, l]) => `<button class="${chip(S.cat === k)}" data-a="cat" data-v="${k}">${l}</button>`).join('')}</div>
+  return `<div class="col gap"><label class="primary filebtn photo-cta">${icon('M4 8h3l2-3h6l2 3h3v11H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'currentColor', 20)} Usar minha foto pra parecer comigo<input type="file" accept="image/*" data-photo hidden></label>
+  <label class="ghost filebtn2">Tenho uma imagem de avatar feita com IA<input type="file" accept="image/*" data-aiimg hidden></label>
+  ${a.image ? `<button class="ghost" data-a="toggleimg">${a.useDrawn ? 'Mostrar minha imagem de IA' : 'Voltar pro avatar desenhado'}</button>` : ''}<div class="tabs5">${[['corpo', 'Corpo'], ['pele', 'Pele'], ['cabelo', 'Cabelo'], ['rosto', 'Rosto'], ['roupa', 'Roupa']].map(([k, l]) => `<button class="${chip(S.cat === k)}" data-a="cat" data-v="${k}">${l}</button>`).join('')}</div>
   <div class="col gap">${body}</div>
   <div class="row gap"><button class="ghost grow" data-a="cancel">Cancelar</button><button class="primary grow" data-a="save-avatar">Salvar avatar</button></div></div>`;
 }
@@ -233,6 +237,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'cancel') { S.editing = false; S.draft = null; render(); return; }
   if (a === 'cat') { S.cat = v; render(); return; }
   if (a === 'set') { const k = t.dataset.k; S.draft[k] = Number(v); if (k === 'skin') delete S.draft.skinHex; if (k === 'hair') delete S.draft.hairHex; render(); return; }
+  if (a === 'toggleimg') { S.draft.useDrawn = !S.draft.useDrawn; render(); return; }
   if (a === 'pick') { S.pick = v; render(); return; }
   if (a === 'brandstyle') { S.draft.brandStyle = !S.draft.brandStyle; render(); return; }
   if (a === 'resetcolors') { delete S.draft.topHex; delete S.draft.botHex; render(); return; }
@@ -267,6 +272,24 @@ function parseWorkout(xml) {
   if (km && unit === 'mi') km *= 1.609; if (km && unit === 'm') km /= 1000;
   return { kind, start, dur: Math.round(dur), km: km ? Math.round(km * 100) / 100 : null };
 }
+// Lê a foto no celular: acha pixels de pele (faixa YCbCr) e o cabelo logo acima do rosto.
+function autoColors(img) {
+  const sc = Math.min(1, 240 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, skin = new Uint8Array(w * h), rowCount = new Array(h).fill(0);
+  const isSkin = (r, gg, b) => { const y = 0.299 * r + 0.587 * gg + 0.114 * b, cb = 128 - 0.1687 * r - 0.3313 * gg + 0.5 * b, cr = 128 + 0.5 * r - 0.4187 * gg - 0.0813 * b; return y > 45 && cb >= 77 && cb <= 127 && cr >= 135 && cr <= 173; };
+  let sx = 0, n = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (isSkin(d[i], d[i + 1], d[i + 2])) { skin[y * w + x] = 1; rowCount[y]++; sx += x; n++; } }
+  if (n < w * h * 0.01) return null;
+  const cx = sx / n; let top = rowCount.findIndex((k) => k > w * 0.03); if (top < 0) top = 0;
+  const med = (arr, q = 0.5) => { if (!arr.length) return null; arr.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2])); const m = arr[Math.floor(arr.length * q)]; return hex(m[0], m[1], m[2]); };
+  const sk = [], hr = [], faceBottom = Math.min(h, top + Math.round(h * 0.12));
+  for (let y = top; y < faceBottom; y++) for (let x = Math.max(0, Math.round(cx - w * 0.15)); x < Math.min(w, cx + w * 0.15); x++) { const i = (y * w + x) * 4; if (skin[y * w + x]) sk.push([d[i], d[i + 1], d[i + 2]]); }
+  for (let y = Math.max(0, top - Math.round(h * 0.06)); y < top + Math.round(h * 0.03); y++) for (let x = Math.max(0, Math.round(cx - w * 0.18)); x < Math.min(w, cx + w * 0.18); x++) { const i = (y * w + x) * 4; if (!skin[y * w + x]) hr.push([d[i], d[i + 1], d[i + 2]]); }
+  const dark = hr.filter((p) => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] < 110);
+  return { skin: med(sk, 0.7), hair: dark.length > hr.length * 0.15 ? med(dark) : null };
+}
+
 async function importHealth(file) {
   S.importing = 'Lendo o arquivo…'; render();
   const found = [], since = Date.now() - 60 * 864e5; let buf = '';
@@ -306,12 +329,24 @@ async function importHealth(file) {
 }
 
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-aiimg]') && e.target.files[0]) {
+    const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = async () => {
+      const sc = Math.min(1, 480 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.draft.image = c.toDataURL('image/jpeg', 0.8); S.draft.useDrawn = false;
+      S.profile.avatar = { ...S.draft }; await db.saveProfile(S.profile); toast('Imagem de avatar salva!'); }; img.src = rd.result; };
+    rd.readAsDataURL(e.target.files[0]); return;
+  }
   if (e.target.matches('[data-health]') && e.target.files[0]) { importHealth(e.target.files[0]).catch((err) => { S.importing = ''; toast('Não consegui ler o arquivo: ' + (err.message || err)); }); return; }
   if (!e.target.matches('[data-photo]') || !e.target.files[0]) return;
   const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = () => {
     const sc = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.photo = c.toDataURL('image/jpeg', 0.85); S.cat = 'pele';
-    const small = new Image(); small.onload = () => { S.photoImg = small; S.pick = 'skin'; render(); }; small.src = S.photo; }; img.src = rd.result; };
+    const small = new Image(); small.onload = async () => {
+      S.photoImg = small; S.pick = 'skin';
+      const ac = autoColors(small);
+      if (ac && S.draft) { if (ac.skin) S.draft.skinHex = ac.skin; if (ac.hair) S.draft.hairHex = ac.hair; S.profile.avatar = { ...S.draft }; await db.saveProfile(S.profile); toast('Pronto! Peguei sua cor de pele e de cabelo da foto.'); }
+      else toast('Não achei o rosto direitinho. Toque na sua pele e depois no cabelo na foto.');
+    }; small.src = S.photo; }; img.src = rd.result; };
   rd.readAsDataURL(e.target.files[0]);
 });
 
