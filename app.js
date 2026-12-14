@@ -61,8 +61,7 @@ function missions() {
 // ---------- telas ----------
 function viewLogin() {
   return `<main class="login">
-  <div class="brand">${icon('M13 2 4 14h7l-1 8 9-12h-7z', '#C6F432', 40)}<h1>Híbrido</h1><p>Seu treino de força, corrida e Hyrox vira jogo. Com o seu time.</p></div>
-  <div class="hero">${avatarSVG(DEFAULT_AVATAR, { width: 150, height: 280 })}</div>
+  <div class="cover"><img src="img/capa-forca.jpg" alt=""><div class="cover-txt">${icon('M13 2 4 14h7l-1 8 9-12h-7z', '#C6F432', 34)}<h1>HÍBRIDO</h1><p>Força. Corrida. Hyrox.<br>Seu treino vira jogo, com o seu time.</p></div></div>
   <form class="card" data-form="login">
     <label>Como quer ser chamada(o)?<input name="name" required maxlength="30" placeholder="Seu nome"></label>
     ${db.online ? '<label>Seu e-mail<input name="email" type="email" required placeholder="voce@email.com"></label>' : ''}
@@ -117,7 +116,8 @@ function viewTreino() {
   const k = KINDS[S.kind];
   const rpeLabel = S.rpe <= 3 ? 'leve' : S.rpe <= 6 ? 'moderado' : S.rpe <= 8 ? 'forte' : 'máximo';
   const ws = realWorkouts();
-  return `<form class="card col gap" data-form="workout">
+  return `<div class="banner"><img src="img/capa-corrida.jpg" alt=""><b>Cada treino conta.</b></div>
+  <form class="card col gap" data-form="workout">
     <h2>Registrar treino</h2>
     <div class="chips">${Object.keys(KINDS).map((n) => `<button type="button" class="chip ${S.kind === n ? 'on' : ''}" data-a="kind" data-v="${n}">${n}</button>`).join('')}</div>
     <div class="grid2"><label>Duração (min)<input name="duration" type="number" inputmode="numeric" min="1" max="600" required value="60"></label>

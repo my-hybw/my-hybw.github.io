@@ -55,8 +55,10 @@ button:disabled{opacity:.7}
 .lookav{width:64px;height:96px;background:var(--card2);border-radius:14px;overflow:hidden;display:flex;justify-content:center;flex:none}
 .hint{color:var(--muted);font-size:12px;margin:0}
 .toast{position:fixed;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--lime);color:#0F1217;font-weight:700;padding:10px 16px;border-radius:99px;z-index:20;white-space:nowrap}
-.login{padding:calc(30px + env(safe-area-inset-top)) 18px 40px;display:flex;flex-direction:column;gap:16px}
-.login .brand{display:flex;flex-direction:column;gap:6px}.login .brand h1{font-size:34px}.login .brand p{margin:0;color:var(--soft)}
-.login .hero{display:flex;justify-content:center;background:radial-gradient(ellipse at 50% 55%,#2E3846,#0F1217 70%);border-radius:20px;padding-top:10px}
+.login{padding:0 0 40px;display:flex;flex-direction:column;gap:16px}.login form{margin:0 18px}
+.cover{position:relative;height:min(72vh,620px);overflow:hidden;background:#000}.cover img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;filter:grayscale(1)}
+.cover::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,18,23,0) 45%,rgba(15,18,23,.85) 80%,#0F1217)}
+.cover-txt{position:absolute;left:18px;right:18px;bottom:22px;z-index:1;display:flex;flex-direction:column;gap:6px}.cover-txt h1{font-size:48px;letter-spacing:.04em;line-height:1}.cover-txt p{margin:0;color:var(--soft);font-size:15px}
+.banner{position:relative;height:170px;border-radius:20px;overflow:hidden;background:#000}.banner img{width:100%;height:100%;object-fit:cover;object-position:50% 4%;filter:grayscale(1)}.banner b{position:absolute;left:14px;bottom:12px;font:700 22px 'Space Grotesk';text-shadow:0 2px 12px #000}
 .login form{display:flex;flex-direction:column;gap:12px}.msg{color:var(--lime);margin:0}
 .splash{display:flex;align-items:center;justify-content:center;min-height:100vh;color:var(--muted)}
