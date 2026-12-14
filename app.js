@@ -88,7 +88,7 @@ function viewHome() {
     <div class="stage" id="stage" style="height:${S.editing ? 270 : 350}px">${stage()}<span class="pill lvl">Nível ${lv}</span></div>
     ${S.editing ? editor() : `<div class="row gap">
       <div class="grow col"><b>${esc(p.name)}</b><div class="bar"><i style="width:${Math.round(into / 2.5)}%"></i></div><small>${250 - into} XP para o nível ${lv + 1}</small></div>
-      <button class="primary sm" data-a="edit">Editar avatar</button></div>`}
+      <button class="primary sm" data-a="edit">Editar avatar</button></div><div class="row"><button class="ghost grow" data-a="edit-photo">Deixar parecido comigo (foto)</button></div>`}
   </section>
   <div class="sect"><h2>Missões da semana</h2><small>${ms.filter((m) => m.done).length}/${ms.length} feitas</small></div>
   ${ms.map((m) => `<div class="item"><span class="check ${m.done ? 'on' : ''}">${icon('M5 12l5 5 9-10', '#0F1217', 14)}</span><div class="grow col"><b>${m.t}</b><div class="bar thin"><i style="width:${m.pct}%"></i></div></div><small>${fmt(m.v)}${m.u}/${m.goal}${m.u}</small></div>`).join('')}
@@ -118,7 +118,7 @@ function editor() {
   if (S.cat === 'roupa') body = `<button class="outfit ${a.brandStyle ? 'on' : ''}" data-a="brandstyle"><span class="grow col"><b>Cores da minha marca: ${BRAND_STYLES[S.profile.brand || 0].name}</b><small>${a.brandStyle ? 'Ligado. Troque a marca na aba Looks.' : 'Desligado. Toque pra ligar.'}</small></span></button>
     <div class="grid2"><label>Cor de cima<input type="color" value="${a.topHex || '#C6F432'}" data-color="topHex"></label><label>Cor de baixo<input type="color" value="${a.botHex || '#1E2229'}" data-color="botHex"></label></div>
     ${a.topHex || a.botHex ? '<button class="ghost" data-a="resetcolors">Voltar às cores do look</button>' : ''}<small>Estilo do look</small>` + OUTFITS.map((o, i) => `<button class="outfit ${a.outfit === i ? 'on' : ''}" data-a="set" data-k="outfit" data-v="${i}"><span class="grow col"><b>${o.name}</b><small>${o.desc}</small></span><i style="background:${o.top}"></i><i style="background:${o.bot}"></i><i style="background:${o.shoe}"></i></button>`).join('');
-  return `<div class="col gap"><div class="tabs5">${[['corpo', 'Corpo'], ['pele', 'Pele'], ['cabelo', 'Cabelo'], ['rosto', 'Rosto'], ['roupa', 'Roupa']].map(([k, l]) => `<button class="${chip(S.cat === k)}" data-a="cat" data-v="${k}">${l}</button>`).join('')}</div>
+  return `<div class="col gap"><label class="primary filebtn photo-cta">${icon('M4 8h3l2-3h6l2 3h3v11H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'currentColor', 20)} Usar minha foto pra parecer comigo<input type="file" accept="image/*" data-photo hidden></label><div class="tabs5">${[['corpo', 'Corpo'], ['pele', 'Pele'], ['cabelo', 'Cabelo'], ['rosto', 'Rosto'], ['roupa', 'Roupa']].map(([k, l]) => `<button class="${chip(S.cat === k)}" data-a="cat" data-v="${k}">${l}</button>`).join('')}</div>
   <div class="col gap">${body}</div>
   <div class="row gap"><button class="ghost grow" data-a="cancel">Cancelar</button><button class="primary grow" data-a="save-avatar">Salvar avatar</button></div></div>`;
 }
@@ -223,6 +223,7 @@ document.addEventListener('click', async (e) => {
   const a = t.dataset.a, v = t.dataset.v;
   if (a === 'tab') { S.tab = v; S.editing = false; render(); window.scrollTo(0, 0); return; }
   if (a === 'edit') { S.editing = true; S.draft = structuredClone({ ...DEFAULT_AVATAR, ...S.profile.avatar, brand: S.profile.brand || 0 }); render(); return; }
+  if (a === 'edit-photo') { S.editing = true; S.cat = 'pele'; S.draft = structuredClone({ ...DEFAULT_AVATAR, ...S.profile.avatar, brand: S.profile.brand || 0 }); render(); setTimeout(() => { const i = document.querySelector('input[data-photo]'); if (i) i.click(); }, 50); return; }
   if (a === 'cancel') { S.editing = false; S.draft = null; render(); return; }
   if (a === 'cat') { S.cat = v; render(); return; }
   if (a === 'set') { const k = t.dataset.k; S.draft[k] = Number(v); if (k === 'skin') delete S.draft.skinHex; if (k === 'hair') delete S.draft.hairHex; render(); return; }
@@ -250,7 +251,7 @@ document.addEventListener('change', (e) => {
   if (!e.target.matches('[data-photo]') || !e.target.files[0]) return;
   const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = () => {
     const sc = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.photo = c.toDataURL('image/jpeg', 0.85);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.photo = c.toDataURL('image/jpeg', 0.85); S.cat = 'pele';
     const small = new Image(); small.onload = () => { S.photoImg = small; S.pick = 'skin'; render(); }; small.src = S.photo; }; img.src = rd.result; };
   rd.readAsDataURL(e.target.files[0]);
 });
