@@ -34,6 +34,7 @@ const APPS = (() => {
     { name: 'Centauro', ini: 'C', color: '#FF9A62', desc: 'Compras e cupons', a: intent('www.centauro.com.br', 'br.com.sbf.centauro'), i: 'https://apps.apple.com/br/app/id1005641646', w: 'https://www.centauro.com.br' },
     { name: 'Nike', ini: 'N', color: '#F2F4F7', desc: 'App da Nike Brasil', a: 'https://play.google.com/store/search?q=Nike%20App%20Fisia&c=apps', i: 'https://apps.apple.com/br/app/id6447586622', w: 'https://www.nike.com.br' },
     { name: 'Spotify', ini: 'S', color: '#7EE08A', desc: 'Playlist do treino', a: intent('open.spotify.com', 'com.spotify.music'), i: 'https://apps.apple.com/br/app/spotify/id324684580', w: 'https://open.spotify.com' },
+    { name: 'GymRats', ini: 'G', color: '#B69CFF', desc: 'Desafios com amigos', a: play('com.hasz.gymrats.app'), i: 'https://apps.apple.com/br/app/id1453444814', w: 'https://www.gymrats.app' },
     { name: 'Spoint', ini: 'P', color: '#C6F432', desc: 'Corridas viram pontos', a: play('br.com.centauro.crava'), i: 'https://apps.apple.com/br/app/spoint/id1596796200', w: 'https://www.centauro.com.br/arena/artigo/esportes/spoint-centauro' }
   ].map((x) => ({ ...x, href: A ? x.a : I ? x.i : x.w }));
 })();
@@ -138,6 +139,11 @@ function viewTreino() {
     <label>Anotação<input name="note" maxlength="80" placeholder="Ex.: 5x5 agachamento, wall balls"></label>
     <button class="primary" type="submit">Salvar treino</button>
   </form>
+  <section class="card col gap"><h2>Importar do Apple Watch</h2>
+    <small>Os treinos do relógio ficam no app Saúde do iPhone. Pra trazer pra cá:</small>
+    <ol class="steps"><li>Abra o app <b>Saúde</b> e toque na sua foto, lá em cima.</li><li>Toque em <b>Exportar Todos os Dados de Saúde</b> e salve em <b>Arquivos</b>. Pode levar alguns minutos.</li><li>Volte aqui, toque no botão abaixo e escolha o arquivo <b>exportar.zip</b>.</li></ol>
+    <label class="filebtn photo-cta">${S.importing ? esc(S.importing) : 'Escolher arquivo do Saúde'}<input type="file" accept=".zip,.xml,application/zip,text/xml" data-health hidden></label>
+    <small>Trazemos corridas, musculação e treinos funcionais dos últimos 60 dias, sem repetir. O arquivo é lido só no seu celular.</small></section>
   <div class="sect"><h2>Histórico</h2><small>${ws.length} treinos</small></div>
   ${ws.length ? ws.map((w) => `<div class="item"><span class="kicon" style="background:${(KINDS[w.kind] || KINDS.Hyrox).tint}">${icon((KINDS[w.kind] || KINDS.Hyrox).icon, '#0F1217', 20)}</span>
     <div class="grow col"><b>${esc(w.kind)}</b><small>${new Date(w.created_at).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${w.duration_min} min${w.distance_km ? ' · ' + fmt(w.distance_km) + ' km' : ''}${w.note ? ' · ' + esc(w.note) : ''}</small></div>
@@ -247,7 +253,60 @@ document.addEventListener('click', async (e) => {
   if (a === 'logout') { if (!confirm(db.online ? 'Sair da conta?' : 'Sair apaga os dados deste aparelho. Continuar?')) return; await db.signOut(); S.user = null; S.profile = null; render(); }
 });
 
+const HK = { Running: 'Corrida', TraditionalStrengthTraining: 'Musculação', FunctionalStrengthTraining: 'Musculação', CoreTraining: 'Musculação', HighIntensityIntervalTraining: 'Hyrox', CrossTraining: 'Hyrox', MixedCardio: 'Hyrox', Rowing: 'Hyrox' };
+const hkDate = (d) => { const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/.exec(d || ''); return m ? new Date(`${m[1]}T${m[2]}${m[3]}:${m[4]}`) : null; };
+function parseWorkout(xml) {
+  const open = xml.slice(0, xml.indexOf('>') + 1), at = {};
+  for (const m of open.matchAll(/(\w+)="([^"]*)"/g)) at[m[1]] = m[2];
+  const kind = HK[(at.workoutActivityType || '').replace('HKWorkoutActivityType', '')]; if (!kind) return null;
+  const start = hkDate(at.startDate); if (!start) return null;
+  let dur = Number(at.duration || 0); if (at.durationUnit === 's') dur /= 60; if (at.durationUnit === 'hr') dur *= 60;
+  let km = at.totalDistance ? Number(at.totalDistance) : null, unit = at.totalDistanceUnit;
+  const st = /<WorkoutStatistics[^>]*type="HKQuantityTypeIdentifierDistance(?:WalkingRunning|Cycling|Rowing)?"[^>]*>/.exec(xml);
+  if (!km && st) { const sm = /sum="([^"]*)"/.exec(st[0]), um = /unit="([^"]*)"/.exec(st[0]); km = sm ? Number(sm[1]) : null; unit = um ? um[1] : 'km'; }
+  if (km && unit === 'mi') km *= 1.609; if (km && unit === 'm') km /= 1000;
+  return { kind, start, dur: Math.round(dur), km: km ? Math.round(km * 100) / 100 : null };
+}
+async function importHealth(file) {
+  S.importing = 'Lendo o arquivo…'; render();
+  const found = [], since = Date.now() - 60 * 864e5; let buf = '';
+  const dec = new TextDecoder();
+  const feed = (text) => {
+    buf += text;
+    for (;;) {
+      const i = buf.indexOf('<Workout '); if (i < 0) { buf = buf.slice(-20); return; }
+      const close = buf.indexOf('</Workout>', i), gt = buf.indexOf('>', i);
+      if (gt < 0) { buf = buf.slice(i); return; }
+      let end;
+      if (buf[gt - 1] === '/') end = gt + 1; else if (close >= 0) end = close + 10; else { buf = buf.slice(i); return; }
+      const w = parseWorkout(buf.slice(i, end)); if (w && w.start.getTime() >= since) found.push(w);
+      buf = buf.slice(end);
+    }
+  };
+  const reader = file.stream().getReader();
+  if (/\.xml$/i.test(file.name)) {
+    for (;;) { const { done, value } = await reader.read(); if (done) break; feed(dec.decode(value, { stream: true })); }
+  } else {
+    const { Unzip, UnzipInflate } = await import('https://esm.sh/fflate@0.8.2');
+    const uz = new Unzip(); uz.register(UnzipInflate);
+    uz.onfile = (f) => { if (/(^|\/)export(ar)?\.xml$/i.test(f.name)) { f.ondata = (err, chunk) => { if (!err) feed(dec.decode(chunk, { stream: true })); }; f.start(); } };
+    for (;;) { const { done, value } = await reader.read(); if (done) { uz.push(new Uint8Array(0), true); break; } uz.push(value); }
+  }
+  const have = new Set(S.workouts.map((w) => new Date(w.created_at).getTime()));
+  let added = 0, xp = 0;
+  for (const w of found) {
+    if (have.has(w.start.getTime())) continue;
+    const gx = 40 + 6 * 8 + Math.min(60, Math.round(w.dur / 2));
+    await db.addWorkout(S.user, { kind: w.kind, duration_min: w.dur, distance_km: w.km, rpe: 6, note: 'Apple Saúde', xp: gx, created_at: w.start.toISOString() });
+    added++; xp += gx;
+  }
+  if (xp) await gainXp(xp);
+  S.importing = ''; await refresh();
+  toast(added ? `${added} treinos importados! +${xp} XP` : (found.length ? 'Esses treinos já estavam aqui.' : 'Não achei treinos dos últimos 60 dias no arquivo.'));
+}
+
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-health]') && e.target.files[0]) { importHealth(e.target.files[0]).catch((err) => { S.importing = ''; toast('Não consegui ler o arquivo: ' + (err.message || err)); }); return; }
   if (!e.target.matches('[data-photo]') || !e.target.files[0]) return;
   const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = () => {
     const sc = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;

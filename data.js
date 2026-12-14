@@ -56,7 +56,7 @@ export async function listWorkouts(user) {
 }
 
 export async function addWorkout(user, w) {
-  const row = { ...w, user_id: user.id, created_at: new Date().toISOString() };
+  const row = { created_at: new Date().toISOString(), ...w, user_id: user.id };
   if (!online) { const d = lget(); row.id = Date.now(); d.workouts = [row, ...(d.workouts || [])]; lset(d); return row; }
   const { data, error } = await sb.from('workouts').insert(row).select().single();
   if (error) throw error; return data;
