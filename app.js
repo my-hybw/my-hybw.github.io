@@ -394,9 +394,9 @@ async function boot() {
     await db.init();
     if (!boot.sub) { boot.sub = true; db.onAuthChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') boot(); }); }
     S.user = await db.currentUser();
-    if (S.user) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); }
+    if (S.user) { S.profile = await db.loadProfile(S.user); if (await db.migrateLocal(S.user, S.profile)) S.msg = 'Trouxe seus treinos do modo de teste!'; S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); }
   } catch (err) { S.msg = 'Não consegui conectar: ' + (err.message || err); }
-  S.loading = false; S.msg = S.msg || ''; render();
+  S.loading = false; render(); if (S.user && S.msg) toast(S.msg);
 }
 boot();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

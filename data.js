@@ -85,3 +85,14 @@ export async function ranking(profile) {
   const { data } = await sb.from('profiles').select('id,name,xp,avatar').order('xp', { ascending: false }).limit(30);
   return (data || []).map((r) => ({ ...r, me: r.id === profile.id }));
 }
+
+// Leva pro servidor o que a pessoa já tinha salvo no modo de teste (uma vez só).
+export async function migrateLocal(user, profile) {
+  if (!online || localStorage.getItem('hyb_migrated_' + user.id)) return false;
+  const d = lget(); let moved = false;
+  for (const w of d.workouts || []) { const { id, user_id, ...rest } = w; await sb.from('workouts').insert({ ...rest, user_id: user.id }); moved = true; }
+  for (const e of d.exams || []) { const { id, user_id, ...rest } = e; await sb.from('exams').insert({ ...rest, user_id: user.id }); moved = true; }
+  if (d.profile && !profile.xp) { profile.xp = d.profile.xp || 0; profile.avatar = d.profile.avatar || profile.avatar; profile.brand = d.profile.brand || 0; await saveProfile(profile); moved = true; }
+  localStorage.setItem('hyb_migrated_' + user.id, '1');
+  return moved;
+}

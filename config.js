@@ -1,4 +1,3 @@
-// Preencha com os dados do seu projeto no Supabase (Project Settings > API).
-// Vazio = modo de teste: os dados ficam salvos só neste celular.
-export const SUPABASE_URL = '';
-export const SUPABASE_ANON_KEY = '';
+// Dados públicos do projeto no Supabase (a chave "publishable" é feita pra ficar no site).
+export const SUPABASE_URL = 'https://kkvcmwjlwrzzvropxllw.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_OGhdy-l3iZaZcrFQcWOmtA_SC7EIiV6';
