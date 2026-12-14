@@ -32,6 +32,11 @@ export async function signIn(email, name) {
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
+export async function verifyCode(email, code) {
+  const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
 export async function signOut() { if (!online) { localStorage.removeItem(LKEY); return; } await sb.auth.signOut(); }
 
 export async function loadProfile(user) {

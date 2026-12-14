@@ -74,3 +74,4 @@ input[type=color]{padding:4px;height:46px}
 .aiimg{object-fit:contain;object-position:50% 100%;display:block}.mini .aiimg{object-fit:cover;object-position:50% 0}
 .filebtn2{display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;background:var(--card2);color:var(--text);font-weight:600;min-height:46px;border-radius:14px}
 .btn.strava{background:#FC5200;color:#fff;margin:0;min-height:50px;font-size:15px}
+.hidden,.login form.hidden{display:none}.linkbtn{background:none;color:var(--lime);text-decoration:underline;padding:0;font-size:12px}
