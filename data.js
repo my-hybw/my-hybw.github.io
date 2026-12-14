@@ -1,0 +1,87 @@
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { DEFAULT_AVATAR } from './avatar.js';
+
+export const online = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+let sb = null;
+
+const blankProfile = (id, name) => ({ id, name: name || 'Atleta', avatar: DEFAULT_AVATAR, xp: 0, brand: 0, protein_days: 0 });
+
+// ---------- modo local (sem servidor) ----------
+const LKEY = 'hyb_v1';
+const lget = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch { return {}; } };
+const lset = (d) => localStorage.setItem(LKEY, JSON.stringify(d));
+
+export async function init() {
+  if (!online || sb) return;
+  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+export async function currentUser() {
+  if (!online) { const d = lget(); return d.profile ? { id: 'local', email: '' } : null; }
+  const { data } = await sb.auth.getSession();
+  return data.session ? data.session.user : null;
+}
+
+export function onAuthChange(cb) { if (online) sb.auth.onAuthStateChange((ev) => setTimeout(() => cb(ev), 0)); }
+
+export async function signIn(email, name) {
+  if (!online) { const d = lget(); d.profile = blankProfile('local', name); d.workouts = []; d.exams = []; lset(d); return { ok: true, local: true }; }
+  localStorage.setItem('hyb_pending_name', name || '');
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function signOut() { if (!online) { localStorage.removeItem(LKEY); return; } await sb.auth.signOut(); }
+
+export async function loadProfile(user) {
+  if (!online) return lget().profile;
+  const { data } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (data) return data;
+  const p = blankProfile(user.id, localStorage.getItem('hyb_pending_name') || (user.email || '').split('@')[0]);
+  await sb.from('profiles').insert(p);
+  return p;
+}
+
+export async function saveProfile(p) {
+  if (!online) { const d = lget(); d.profile = p; lset(d); return; }
+  const { id, name, avatar, xp, brand, protein_days } = p;
+  await sb.from('profiles').update({ name, avatar, xp, brand, protein_days }).eq('id', id);
+}
+
+export async function listWorkouts(user) {
+  if (!online) return (lget().workouts || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const { data } = await sb.from('workouts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(100);
+  return data || [];
+}
+
+export async function addWorkout(user, w) {
+  const row = { ...w, user_id: user.id, created_at: new Date().toISOString() };
+  if (!online) { const d = lget(); row.id = Date.now(); d.workouts = [row, ...(d.workouts || [])]; lset(d); return row; }
+  const { data, error } = await sb.from('workouts').insert(row).select().single();
+  if (error) throw error; return data;
+}
+
+export async function deleteWorkout(user, id) {
+  if (!online) { const d = lget(); d.workouts = (d.workouts || []).filter((w) => w.id !== id); lset(d); return; }
+  await sb.from('workouts').delete().eq('id', id).eq('user_id', user.id);
+}
+
+export async function listExams(user) {
+  if (!online) return (lget().exams || []).slice().sort((a, b) => b.taken_on.localeCompare(a.taken_on));
+  const { data } = await sb.from('exams').select('*').eq('user_id', user.id).order('taken_on', { ascending: false });
+  return data || [];
+}
+
+export async function addExam(user, e) {
+  const row = { ...e, user_id: user.id };
+  if (!online) { const d = lget(); row.id = Date.now() + Math.random(); d.exams = [row, ...(d.exams || [])]; lset(d); return row; }
+  const { data, error } = await sb.from('exams').insert(row).select().single();
+  if (error) throw error; return data;
+}
+
+export async function ranking(profile) {
+  if (!online) return [{ name: profile.name, xp: profile.xp, avatar: profile.avatar, me: true }];
+  const { data } = await sb.from('profiles').select('id,name,xp,avatar').order('xp', { ascending: false }).limit(30);
+  return (data || []).map((r) => ({ ...r, me: r.id === profile.id }));
+}

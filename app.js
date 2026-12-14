@@ -1,0 +1,271 @@
+import * as db from './data.js';
+import { avatarSVG, hairThumb, SKINS, HAIRS, HAIR_STYLES, OUTFITS, EYE_SHAPES, EYE_COLORS, BROWS, MOUTHS, BODY_KEYS, PRESETS, DEFAULT_AVATAR } from './avatar.js';
+
+const $app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 1) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d });
+const S = { user: null, profile: null, workouts: [], exams: [], rank: [], tab: 'home', editing: false, cat: 'corpo', draft: null, kind: 'Musculação', rpe: 7, examType: 'bio', recipe: 0, msg: '', loading: true };
+
+const KINDS = {
+  'Musculação': { tint: '#5AA9FF', icon: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', dist: false },
+  'Corrida': { tint: '#C6F432', icon: 'M13 4a2 2 0 1 0 0 .1M7 21l3-6 3 2v4M10 15l1-5 4 3h4M8 10l3-2', dist: true },
+  'Hyrox': { tint: '#FF9A62', icon: 'M13 2 4 14h7l-1 8 9-12h-7z', dist: true }
+};
+const BLOOD = [['Vitamina D', 'ng/mL', 30, 100], ['Vitamina B12', 'pg/mL', 200, 900], ['Ferritina', 'ng/mL', 15, 150], ['Ferro', 'µg/dL', 50, 170], ['Magnésio', 'mg/dL', 1.7, 2.4], ['Hemoglobina', 'g/dL', 12, 16]];
+const BIO = [['Peso', 'kg'], ['Gordura', '%'], ['Massa muscular', 'kg'], ['Água corporal', '%']];
+const BRANDS = [['Nike', 'https://www.nike.com.br'], ['Adidas', 'https://www.adidas.com.br'], ['Asics', 'https://www.asics.com.br'], ['Puma', 'https://br.puma.com'], ['Mizuno', 'https://www.mizuno.com.br'], ['Olympikus', 'https://www.olympikus.com.br']];
+const LOOKS = [
+  { name: 'Long Run de domingo', pieces: 'tênis de corrida com amortecimento, short com bolso, camiseta dry-fit', outfit: 0 },
+  { name: 'Dia de Hyrox', pieces: 'tênis de cross training, legging, top de alta sustentação', outfit: 1 },
+  { name: 'Treino pesado', pieces: 'tênis de solado reto, bermuda, regata', outfit: 2 },
+  { name: 'Recovery', pieces: 'camiseta leve, legging, tênis confortável', outfit: 3 }
+];
+const RECIPES = [
+  { tab: 'Pré-treino', name: 'Panqueca de banana e aveia', tint: '#FFD35C', meta: '15 min · 1 porção', why: 'Carboidrato fácil de digerir, ótimo 1h antes de treino forte.', steps: 'Amasse 1 banana, misture 2 ovos e 3 colheres de aveia. Doure dos dois lados em frigideira antiaderente.', items: ['Aveia em flocos', 'Banana prata', 'Ovos'] },
+  { tab: 'Pós-treino', name: 'Bowl de frango, arroz e abóbora', tint: '#C6F432', meta: '25 min · 2 porções', why: 'Proteína e carboidrato pra recuperar depois de pernas ou Hyrox.', steps: 'Grelhe 250 g de frango em cubos, asse 300 g de abóbora e sirva com 1 xícara de arroz cozido.', items: ['Peito de frango', 'Arroz integral', 'Abóbora cabotiá'] },
+  { tab: 'Vitamina D', name: 'Omelete com sardinha', tint: '#FF9A62', meta: '10 min · 1 porção', why: 'Sardinha e gema são fontes de vitamina D.', steps: 'Bata 2 ovos, junte meia lata de sardinha e espinafre picado. Cozinhe em fogo baixo.', items: ['Sardinha em lata', 'Ovos', 'Espinafre'] },
+  { tab: 'Lanche', name: 'Iogurte com whey e frutas', tint: '#5AA9FF', meta: '3 min · 1 porção', why: 'Lanche rápido pra bater a meta de proteína.', steps: 'Misture 170 g de iogurte natural com 1 dose de whey e frutas picadas.', items: ['Iogurte natural', 'Whey protein', 'Morango'] }
+];
+const APPS = (() => {
+  const ua = navigator.userAgent || '', A = /Android/i.test(ua), I = /iPhone|iPad|iPod/i.test(ua);
+  const play = (id) => 'https://play.google.com/store/apps/details?id=' + id;
+  const intent = (host, pkg) => `intent://${host}/#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(play(pkg))};end`;
+  return [
+    { name: 'Centauro', ini: 'C', color: '#FF9A62', desc: 'Compras e cupons', a: intent('www.centauro.com.br', 'br.com.sbf.centauro'), i: 'https://apps.apple.com/br/app/id1005641646', w: 'https://www.centauro.com.br' },
+    { name: 'Nike', ini: 'N', color: '#F2F4F7', desc: 'App da Nike Brasil', a: 'https://play.google.com/store/search?q=Nike%20App%20Fisia&c=apps', i: 'https://apps.apple.com/br/app/id6447586622', w: 'https://www.nike.com.br' },
+    { name: 'Spotify', ini: 'S', color: '#7EE08A', desc: 'Playlist do treino', a: intent('open.spotify.com', 'com.spotify.music'), i: 'https://apps.apple.com/br/app/spotify/id324684580', w: 'https://open.spotify.com' },
+    { name: 'Spoint', ini: 'P', color: '#C6F432', desc: 'Corridas viram pontos', a: play('br.com.centauro.crava'), i: 'https://apps.apple.com/br/app/spoint/id1596796200', w: 'https://www.centauro.com.br/arena/artigo/esportes/spoint-centauro' }
+  ].map((x) => ({ ...x, href: A ? x.a : I ? x.i : x.w }));
+})();
+
+const icon = (d, color = 'currentColor', size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const TABS = [['home', 'Início', 'M3 11l9-8 9 8M5 10v10h14V10'], ['treino', 'Treino', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12'], ['saude', 'Saúde', 'M3 12h4l2-5 4 10 2-5h6'], ['dieta', 'Dieta', 'M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-2 2-2 7 0 9v9'], ['looks', 'Looks', 'M8 3l4 3 4-3 5 4-3 4-2-1v11H8V10l-2 1-3-4z']];
+const TITLES = { home: ['Seu personagem', 'Início'], treino: ['Diário de treino', 'Treino'], saude: ['Seus exames', 'Saúde'], dieta: ['Plano alimentar', 'Dieta'], looks: ['Monte seu look', 'Looks'] };
+
+const level = (xp) => Math.floor(xp / 250) + 1;
+const weekStart = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - day); return d; };
+const today = () => new Date().toISOString().slice(0, 10);
+const realWorkouts = () => S.workouts.filter((w) => w.kind !== 'Proteína');
+
+function missions() {
+  const ws = S.workouts.filter((w) => new Date(w.created_at) >= weekStart());
+  const forca = ws.filter((w) => w.kind === 'Musculação').length;
+  const km = ws.filter((w) => w.kind === 'Corrida').reduce((s, w) => s + Number(w.distance_km || 0), 0);
+  const hyrox = ws.filter((w) => w.kind === 'Hyrox').length;
+  const prot = new Set(ws.filter((w) => w.kind === 'Proteína').map((w) => w.created_at.slice(0, 10))).size;
+  return [
+    ['3 treinos de força', forca, 3, ''], ['20 km de corrida', km, 20, ' km'], ['1 treino de Hyrox', hyrox, 1, ''], ['Bater proteína 5 dias', prot, 5, ' dias']
+  ].map(([t, v, goal, u]) => ({ t, v, goal, u, done: v >= goal, pct: Math.min(100, Math.round((v / goal) * 100)) }));
+}
+
+// ---------- telas ----------
+function viewLogin() {
+  return `<main class="login">
+  <div class="brand">${icon('M13 2 4 14h7l-1 8 9-12h-7z', '#C6F432', 40)}<h1>Híbrido</h1><p>Seu treino de força, corrida e Hyrox vira jogo. Com o seu time.</p></div>
+  <div class="hero">${avatarSVG(DEFAULT_AVATAR, { width: 150, height: 280 })}</div>
+  <form class="card" data-form="login">
+    <label>Como quer ser chamada(o)?<input name="name" required maxlength="30" placeholder="Seu nome"></label>
+    ${db.online ? '<label>Seu e-mail<input name="email" type="email" required placeholder="voce@email.com"></label>' : ''}
+    <button class="primary" type="submit">${db.online ? 'Receber link de acesso' : 'Começar'}</button>
+    ${S.msg ? `<p class="msg">${esc(S.msg)}</p>` : ''}
+    ${db.online ? '<p class="hint">Sem senha: enviamos um link de entrada pro seu e-mail.</p>' : '<p class="hint">Modo de teste: seus dados ficam salvos só neste aparelho.</p>'}
+  </form></main>`;
+}
+
+function stage() {
+  const a = S.draft || S.profile.avatar;
+  return S.editing ? avatarSVG(a, { width: 140, height: 260 }) : avatarSVG(a, { width: 180, height: 335 });
+}
+
+function viewHome() {
+  const p = S.profile, lv = level(p.xp), into = p.xp - (lv - 1) * 250;
+  const ms = missions();
+  return `
+  <section class="card">
+    <div class="stage" id="stage" style="height:${S.editing ? 270 : 350}px">${stage()}<span class="pill lvl">Nível ${lv}</span></div>
+    ${S.editing ? editor() : `<div class="row gap">
+      <div class="grow col"><b>${esc(p.name)}</b><div class="bar"><i style="width:${Math.round(into / 2.5)}%"></i></div><small>${250 - into} XP para o nível ${lv + 1}</small></div>
+      <button class="primary sm" data-a="edit">Editar avatar</button></div>`}
+  </section>
+  <div class="sect"><h2>Missões da semana</h2><small>${ms.filter((m) => m.done).length}/${ms.length} feitas</small></div>
+  ${ms.map((m) => `<div class="item"><span class="check ${m.done ? 'on' : ''}">${icon('M5 12l5 5 9-10', '#0F1217', 14)}</span><div class="grow col"><b>${m.t}</b><div class="bar thin"><i style="width:${m.pct}%"></i></div></div><small>${fmt(m.v)}${m.u}/${m.goal}${m.u}</small></div>`).join('')}
+  <div class="sect"><h2>Ranking do time</h2><small>XP total</small></div>
+  <div class="card list">${S.rank.map((r, i) => `<div class="rank"><span class="pos ${i === 0 ? 'gold' : ''}">${i + 1}</span><span class="mini">${avatarSVG(r.avatar || DEFAULT_AVATAR, { width: 30, height: 56 })}</span><span class="grow ${r.me ? 'me' : ''}">${esc(r.name)}${r.me ? ' (você)' : ''}</span><b>${fmt(r.xp, 0)} XP</b></div>`).join('')}
+  ${db.online ? '' : '<p class="hint pad">O ranking com o time aparece quando o app estiver ligado ao servidor.</p>'}</div>
+  <div class="sect"><h2>Seus apps</h2><small>abre o app ou a loja</small></div>
+  <div class="grid2">${APPS.map((x) => `<div class="card app"><div class="row gap"><span class="appicon" style="background:${x.color}">${x.ini}</span><div class="col"><b>${x.name}</b><small>${x.desc}</small></div></div><a class="btn" href="${x.href}" target="_blank" rel="noopener">Abrir app</a></div>`).join('')}</div>
+  <button class="ghost" data-a="logout">Sair</button>`;
+}
+
+function editor() {
+  const a = S.draft, chip = (on) => on ? 'chip on' : 'chip';
+  const sw = (list, key) => `<div class="swatches">${list.map((c, i) => `<button class="sw ${a[key] === i ? 'on' : ''}" aria-label="${c[0]}" data-a="set" data-k="${key}" data-v="${i}"><span style="background:${c[1]}"></span></button>`).join('')}</div>`;
+  const chips = (list, key) => `<div class="chips">${list.map((c, i) => `<button class="${chip(a[key] === i)}" data-a="set" data-k="${key}" data-v="${i}">${c[0]}</button>`).join('')}</div>`;
+  let body = '';
+  if (S.cat === 'corpo') body = `<small>Biotipo rápido</small><div class="chips">${PRESETS.map((p, i) => `<button class="chip" data-a="preset" data-v="${i}">${p[0]}</button>`).join('')}</div>
+    <small>Ajuste fino das medidas</small>${BODY_KEYS.map(([k, l]) => `<label class="slider"><span>${l}</span><input type="range" min="0" max="100" value="${a.body[k]}" data-body="${k}"></label>`).join('')}`;
+  if (S.cat === 'pele') body = `<small>Tom de pele</small>${sw(SKINS, 'skin')}`;
+  if (S.cat === 'cabelo') body = `<small>Estilo: ${HAIR_STYLES[a.hairStyle].name}</small><div class="swatches">${HAIR_STYLES.map((h, i) => `<button class="sw tall ${a.hairStyle === i ? 'on' : ''}" aria-label="${h.name}" data-a="set" data-k="hairStyle" data-v="${i}">${hairThumb(h, a)}</button>`).join('')}</div><small>Cor</small>${sw(HAIRS, 'hair')}`;
+  if (S.cat === 'rosto') body = `<small>Olhos</small>${chips(EYE_SHAPES, 'eyes')}<small>Cor dos olhos</small>${sw(EYE_COLORS, 'eyeColor')}<small>Sobrancelhas</small>${chips(BROWS, 'brows')}<small>Boca</small>${chips(MOUTHS, 'mouth')}`;
+  if (S.cat === 'roupa') body = OUTFITS.map((o, i) => `<button class="outfit ${a.outfit === i ? 'on' : ''}" data-a="set" data-k="outfit" data-v="${i}"><span class="grow col"><b>${o.name}</b><small>${o.desc}</small></span><i style="background:${o.top}"></i><i style="background:${o.bot}"></i><i style="background:${o.shoe}"></i></button>`).join('');
+  return `<div class="col gap"><div class="tabs5">${[['corpo', 'Corpo'], ['pele', 'Pele'], ['cabelo', 'Cabelo'], ['rosto', 'Rosto'], ['roupa', 'Roupa']].map(([k, l]) => `<button class="${chip(S.cat === k)}" data-a="cat" data-v="${k}">${l}</button>`).join('')}</div>
+  <div class="col gap">${body}</div>
+  <div class="row gap"><button class="ghost grow" data-a="cancel">Cancelar</button><button class="primary grow" data-a="save-avatar">Salvar avatar</button></div></div>`;
+}
+
+function viewTreino() {
+  const k = KINDS[S.kind];
+  const rpeLabel = S.rpe <= 3 ? 'leve' : S.rpe <= 6 ? 'moderado' : S.rpe <= 8 ? 'forte' : 'máximo';
+  const ws = realWorkouts();
+  return `<form class="card col gap" data-form="workout">
+    <h2>Registrar treino</h2>
+    <div class="chips">${Object.keys(KINDS).map((n) => `<button type="button" class="chip ${S.kind === n ? 'on' : ''}" data-a="kind" data-v="${n}">${n}</button>`).join('')}</div>
+    <div class="grid2"><label>Duração (min)<input name="duration" type="number" inputmode="numeric" min="1" max="600" required value="60"></label>
+    ${k.dist ? '<label>Distância (km)<input name="distance" type="number" inputmode="decimal" step="0.1" min="0" max="200" placeholder="8"></label>' : '<label>Séries (opcional)<input name="sets" type="number" inputmode="numeric" min="0" placeholder="18"></label>'}</div>
+    <div class="row between"><small>Esforço percebido (RPE)</small><b>${S.rpe}/10 · ${rpeLabel}</b></div>
+    <div class="rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="${n === S.rpe ? 'on' : ''}" data-a="rpe" data-v="${n}">${n}</button>`).join('')}</div>
+    <label>Anotação<input name="note" maxlength="80" placeholder="Ex.: 5x5 agachamento, wall balls"></label>
+    <button class="primary" type="submit">Salvar treino</button>
+  </form>
+  <div class="sect"><h2>Histórico</h2><small>${ws.length} treinos</small></div>
+  ${ws.length ? ws.map((w) => `<div class="item"><span class="kicon" style="background:${(KINDS[w.kind] || KINDS.Hyrox).tint}">${icon((KINDS[w.kind] || KINDS.Hyrox).icon, '#0F1217', 20)}</span>
+    <div class="grow col"><b>${esc(w.kind)}</b><small>${new Date(w.created_at).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${w.duration_min} min${w.distance_km ? ' · ' + fmt(w.distance_km) + ' km' : ''}${w.note ? ' · ' + esc(w.note) : ''}</small></div>
+    <div class="col end"><b>RPE ${w.rpe}</b><small class="xp">+${w.xp} XP</small></div><button class="x" aria-label="Apagar treino" data-a="del-w" data-v="${w.id}">×</button></div>`).join('') : '<p class="hint">Nenhum treino ainda. Bora registrar o primeiro!</p>'}`;
+}
+
+function latest(name) { const xs = S.exams.filter((e) => e.name === name); return [xs[0], xs[1]]; }
+
+function viewSaude() {
+  const bio = BIO.map(([n, u]) => { const [a, b] = latest(n); return { n, u, a, d: a && b ? Number(a.value) - Number(b.value) : null }; });
+  const blood = BLOOD.map(([n, u, lo, hi]) => { const [a] = latest(n); return { n, u, lo, hi, a, st: a ? (a.value < lo ? 'baixo' : a.value > hi ? 'alto' : 'ok') : null }; }).filter((x) => x.a);
+  return `<section class="card col gap"><div class="row between"><h2>Bioimpedância</h2><small>${bio[0].a ? 'último: ' + new Date(bio[0].a.taken_on + 'T12:00').toLocaleDateString('pt-BR') : 'sem dados'}</small></div>
+    <div class="grid2">${bio.map((x) => `<div class="tile"><small>${x.n}</small><b class="big">${x.a ? fmt(x.a.value) + ' ' + x.u : '—'}</b>${x.d !== null ? `<small class="${x.d === 0 ? '' : 'xp'}">${x.d > 0 ? '+' : ''}${fmt(x.d)} ${x.u} vs anterior</small>` : ''}</div>`).join('')}</div></section>
+  <section class="card col"><h2>Exames de sangue</h2>
+    ${blood.length ? blood.map((x) => `<div class="line"><div class="grow col"><b>${x.n}</b><small>ref. ${fmt(x.lo)}–${fmt(x.hi)} ${x.u}</small></div><b>${fmt(x.a.value)} ${x.u}</b><span class="tag ${x.st}">${x.st}</span></div>`).join('') : '<p class="hint">Adicione seus resultados abaixo.</p>'}
+    <p class="hint">Referências gerais. Vale sempre a do seu laudo e a orientação do seu médico ou nutricionista.</p></section>
+  <form class="card col gap" data-form="exam"><h2>Adicionar resultado</h2>
+    <div class="chips"><button type="button" class="chip ${S.examType === 'bio' ? 'on' : ''}" data-a="etype" data-v="bio">Bioimpedância</button><button type="button" class="chip ${S.examType === 'blood' ? 'on' : ''}" data-a="etype" data-v="blood">Exame de sangue</button></div>
+    <label>Data<input name="date" type="date" required value="${today()}"></label>
+    ${S.examType === 'bio' ? `<div class="grid2">${BIO.map(([n, u], i) => `<label>${n} (${u})<input name="b${i}" type="number" step="0.1" inputmode="decimal"></label>`).join('')}</div>`
+      : `<div class="grid2"><label>Exame<select name="name">${BLOOD.map((b) => `<option>${b[0]}</option>`).join('')}</select></label><label>Valor<input name="value" type="number" step="0.01" inputmode="decimal" required></label></div>`}
+    <button class="primary" type="submit">Salvar resultado</button></form>`;
+}
+
+function viewDieta() {
+  const [w] = latest('Peso'); const kg = w ? Number(w.value) : null;
+  const trainedToday = realWorkouts().some((x) => x.created_at.slice(0, 10) === today());
+  const protToday = S.workouts.some((x) => x.kind === 'Proteína' && x.created_at.slice(0, 10) === today());
+  const r = RECIPES[S.recipe];
+  let macros = '<p class="hint">Cadastre seu peso na aba Saúde (bioimpedância) pra calcular suas metas.</p>';
+  if (kg) {
+    const kcal = Math.round(kg * 33 + (trainedToday ? 200 : 0)), pr = Math.round(kg * 1.8), fat = Math.round(kg * 0.9), carb = Math.max(0, Math.round((kcal - pr * 4 - fat * 9) / 4));
+    macros = `<b class="big">${fmt(kcal, 0)} <small>kcal</small></b><div class="grid3"><div class="tile"><small>Proteína</small><b>${pr} g</b></div><div class="tile"><small>Carboidrato</small><b>${carb} g</b></div><div class="tile"><small>Gordura</small><b>${fat} g</b></div></div>
+    <p class="hint">Estimativa geral pra quem treina forte (${fmt(kg)} kg${trainedToday ? ', dia de treino' : ''}). Uma nutricionista ajusta pra você.</p>`;
+  }
+  return `<section class="card col gap"><div class="row between"><h2>Meta de hoje</h2><small>${trainedToday ? 'dia de treino' : 'dia de descanso'}</small></div>${macros}
+    <button class="${protToday ? 'ghost' : 'primary'}" data-a="protein" ${protToday ? 'disabled' : ''}>${protToday ? 'Proteína de hoje batida ✓' : 'Bati a meta de proteína hoje · +10 XP'}</button></section>
+  <div class="sect"><h2>Receitas</h2></div>
+  <div class="chips">${RECIPES.map((x, i) => `<button class="chip ${S.recipe === i ? 'on' : ''}" data-a="recipe" data-v="${i}">${x.tab}</button>`).join('')}</div>
+  <section class="card recipe"><div class="rhead" style="background:${r.tint}"><b>${r.name}</b></div><div class="col gap pad">
+    <small>${r.meta}</small><p>${r.why}</p><p>${r.steps}</p><b>Ingredientes e onde comprar</b>
+    ${r.items.map((it) => `<div class="line"><span class="grow">${it}</span><a href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(it)}" target="_blank" rel="noopener">Comparar preços</a></div>`).join('')}</div></section>`;
+}
+
+function viewLooks() {
+  const b = S.profile.brand || 0, [bn, bu] = BRANDS[b];
+  return `<section class="card col gap"><h2>Sua marca favorita</h2><div class="grid3">${BRANDS.map((x, i) => `<button class="chip ${i === b ? 'on' : ''}" data-a="brand" data-v="${i}">${x[0]}</button>`).join('')}</div></section>
+  ${LOOKS.map((l) => { const worn = S.profile.avatar.outfit === l.outfit; return `<section class="card col gap"><div class="row gap"><span class="lookav">${avatarSVG({ ...S.profile.avatar, outfit: l.outfit }, { width: 64, height: 120 })}</span><div class="col"><b class="h">${l.name}</b><small>${bn}: ${l.pieces}</small></div></div>
+    <button class="ghost" data-a="wear" data-v="${l.outfit}">${worn ? 'Vestido no avatar ✓' : 'Vestir avatar'}</button>
+    <div class="row gap"><a class="btn lime grow" href="https://www.centauro.com.br" target="_blank" rel="noopener">Ver na Centauro</a><a class="btn white grow" href="${bu}" target="_blank" rel="noopener">Ver na ${bn}</a></div></section>`; }).join('')}`;
+}
+
+function render() {
+  if (S.loading) { $app.innerHTML = '<div class="splash">Carregando…</div>'; return; }
+  if (!S.user || !S.profile) { $app.innerHTML = viewLogin(); return; }
+  const [kick, title] = TITLES[S.tab];
+  const views = { home: viewHome, treino: viewTreino, saude: viewSaude, dieta: viewDieta, looks: viewLooks };
+  $app.innerHTML = `<header><div class="col"><small class="kick">${kick}</small><h1>${title}</h1></div><span class="pill">${icon('M13 2 4 14h7l-1 8 9-12h-7z', '#C6F432', 16)} ${fmt(S.profile.xp, 0)} XP</span></header>
+  <main id="main">${S.msg ? `<div class="toast">${esc(S.msg)}</div>` : ''}${views[S.tab]()}</main>
+  <nav>${TABS.map(([k, l, d]) => `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${icon(d)}<span>${l}</span></button>`).join('')}</nav>`;
+}
+
+function toast(m) { S.msg = m; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.msg = ''; render(); }, 2600); }
+async function gainXp(n) { S.profile.xp = Math.max(0, S.profile.xp + n); await db.saveProfile(S.profile); }
+async function refresh() {
+  [S.workouts, S.exams] = await Promise.all([db.listWorkouts(S.user), db.listExams(S.user)]);
+  S.rank = await db.ranking(S.profile);
+}
+
+// ---------- eventos ----------
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-a]'); if (!t) return;
+  const a = t.dataset.a, v = t.dataset.v;
+  if (a === 'tab') { S.tab = v; S.editing = false; render(); window.scrollTo(0, 0); return; }
+  if (a === 'edit') { S.editing = true; S.draft = structuredClone({ ...DEFAULT_AVATAR, ...S.profile.avatar }); render(); return; }
+  if (a === 'cancel') { S.editing = false; S.draft = null; render(); return; }
+  if (a === 'cat') { S.cat = v; render(); return; }
+  if (a === 'set') { S.draft[t.dataset.k] = Number(v); render(); return; }
+  if (a === 'preset') { S.draft.body = { ...PRESETS[Number(v)][1] }; render(); return; }
+  if (a === 'save-avatar') { S.profile.avatar = S.draft; S.editing = false; S.draft = null; await db.saveProfile(S.profile); S.rank = await db.ranking(S.profile); toast('Avatar salvo!'); return; }
+  if (a === 'kind') { S.kind = v; render(); return; }
+  if (a === 'rpe') { S.rpe = Number(v); render(); return; }
+  if (a === 'etype') { S.examType = v; render(); return; }
+  if (a === 'recipe') { S.recipe = Number(v); render(); return; }
+  if (a === 'brand') { S.profile.brand = Number(v); await db.saveProfile(S.profile); render(); return; }
+  if (a === 'wear') { S.profile.avatar = { ...S.profile.avatar, outfit: Number(v) }; await db.saveProfile(S.profile); toast('Look aplicado no avatar!'); return; }
+  if (a === 'del-w') {
+    const w = S.workouts.find((x) => String(x.id) === v); if (!w || !confirm('Apagar este treino?')) return;
+    await db.deleteWorkout(S.user, w.id); await gainXp(-w.xp); await refresh(); render(); return;
+  }
+  if (a === 'protein') { await db.addWorkout(S.user, { kind: 'Proteína', duration_min: 0, rpe: 1, xp: 10 }); await gainXp(10); await refresh(); toast('+10 XP! Proteína batida.'); return; }
+  if (a === 'logout') { if (!confirm(db.online ? 'Sair da conta?' : 'Sair apaga os dados deste aparelho. Continuar?')) return; await db.signOut(); S.user = null; S.profile = null; render(); }
+});
+
+document.addEventListener('input', (e) => {
+  const k = e.target.dataset && e.target.dataset.body; if (!k || !S.draft) return;
+  S.draft.body = { ...S.draft.body, [k]: Number(e.target.value) };
+  const st = document.getElementById('stage'); if (st) st.firstElementChild.outerHTML = stage();
+});
+
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
+  const fd = Object.fromEntries(new FormData(f));
+  try {
+    if (f.dataset.form === 'login') {
+      const r = await db.signIn(fd.email, fd.name.trim());
+      if (!r.ok) { S.msg = 'Não deu certo: ' + r.error; render(); return; }
+      if (r.local) { await boot(); return; }
+      S.msg = 'Pronto! Abra o link que mandamos pro seu e-mail neste celular.'; render(); return;
+    }
+    if (f.dataset.form === 'workout') {
+      const dur = Number(fd.duration), xp = 40 + S.rpe * 8 + Math.min(60, Math.round(dur / 2));
+      const note = [fd.note, fd.sets ? fd.sets + ' séries' : ''].filter(Boolean).join(' · ');
+      await db.addWorkout(S.user, { kind: S.kind, duration_min: dur, distance_km: fd.distance ? Number(fd.distance) : null, rpe: S.rpe, note: note || null, xp });
+      await gainXp(xp); await refresh(); toast(`Treino salvo! +${xp} XP`); return;
+    }
+    if (f.dataset.form === 'exam') {
+      if (S.examType === 'bio') {
+        const rows = BIO.map(([n, u], i) => ({ n, u, v: fd['b' + i] })).filter((x) => x.v !== '');
+        if (!rows.length) { toast('Preencha pelo menos um valor.'); return; }
+        for (const x of rows) await db.addExam(S.user, { kind: 'bio', name: x.n, value: Number(x.v), unit: x.u, taken_on: fd.date });
+      } else {
+        const b = BLOOD.find((x) => x[0] === fd.name);
+        await db.addExam(S.user, { kind: 'blood', name: fd.name, value: Number(fd.value), unit: b[1], taken_on: fd.date });
+      }
+      await gainXp(20); await refresh(); toast('Resultado salvo! +20 XP'); return;
+    }
+  } catch (err) { toast('Erro ao salvar: ' + (err.message || err)); }
+});
+
+async function boot() {
+  S.loading = true; render();
+  try {
+    await db.init();
+    if (!boot.sub) { boot.sub = true; db.onAuthChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') boot(); }); }
+    S.user = await db.currentUser();
+    if (S.user) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}) }; await refresh(); }
+  } catch (err) { S.msg = 'Não consegui conectar: ' + (err.message || err); }
+  S.loading = false; S.msg = S.msg || ''; render();
+}
+boot();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
