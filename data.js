@@ -96,3 +96,10 @@ export async function migrateLocal(user, profile) {
   localStorage.setItem('hyb_migrated_' + user.id, '1');
   return moved;
 }
+
+export async function strava(action, extra = {}) {
+  if (!online) return null;
+  const { data, error } = await sb.functions.invoke('strava', { body: { action, ...extra } });
+  if (error) { let msg = error.message; try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch {} throw new Error(msg); }
+  return data;
+}

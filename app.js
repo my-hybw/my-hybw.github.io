@@ -1,4 +1,5 @@
 import * as db from './data.js';
+import { STRAVA_CLIENT_ID } from './config.js';
 import { BRAND_STYLES, avatarSVG, hairThumb, SKINS, HAIRS, HAIR_STYLES, OUTFITS, EYE_SHAPES, EYE_COLORS, BROWS, MOUTHS, BODY_KEYS, PRESETS, DEFAULT_AVATAR } from './avatar.js';
 
 const $app = document.getElementById('app');
@@ -46,6 +47,17 @@ const TITLES = { home: ['Seu personagem', 'Início'], treino: ['Diário de trein
 const ACCENTS = [['Lima', '#C6F432'], ['Laranja', '#FF9A62'], ['Rosa', '#F28DB2'], ['Azul', '#5AA9FF'], ['Lilás', '#B69CFF'], ['Branco', '#F2F4F7']];
 const applyAccent = () => { const c = (S.profile && S.profile.avatar && S.profile.avatar.accent) || '#C6F432'; document.documentElement.style.setProperty('--lime', c); };
 const hex = (r, g, b) => '#' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+const stravaAuthUrl = () => 'https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: STRAVA_CLIENT_ID, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'activity:read_all' });
+async function stravaRun(action, extra, silent) {
+  S.stravaBusy = true; render();
+  try {
+    const r = await db.strava(action, extra); S.strava = r;
+    if (r && r.xp) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; await refresh(); }
+    S.stravaBusy = false;
+    if (silent && !(r && r.added)) render(); else if (action !== 'status') toast(r && r.added ? `${r.added} treinos do Strava! +${r.xp} XP` : r && r.connected ? 'Strava em dia, nenhum treino novo.' : 'Strava desconectado.');
+    else render();
+  } catch (err) { S.stravaBusy = false; toast('Strava: ' + (err.message || err)); }
+}
 const level = (xp) => Math.floor(xp / 250) + 1;
 const weekStart = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - day); return d; };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -143,6 +155,11 @@ function viewTreino() {
     <label>Anotação<input name="note" maxlength="80" placeholder="Ex.: 5x5 agachamento, wall balls"></label>
     <button class="primary" type="submit">Salvar treino</button>
   </form>
+  ${db.online && STRAVA_CLIENT_ID ? `<section class="card col gap"><div class="row between"><h2>Strava</h2><small>${S.strava && S.strava.connected ? 'conectado' : 'não conectado'}</small></div>
+    ${S.strava && S.strava.connected ? `<small>Seus treinos do Strava (e do Apple Watch, se ele manda pro Strava) entram sozinhos quando você abre o app.</small>
+      <div class="row gap"><button class="primary grow" data-a="strava-sync">${S.stravaBusy ? 'Sincronizando…' : 'Sincronizar agora'}</button><button class="ghost" data-a="strava-off">Desconectar</button></div>`
+    : `<small>Conecte uma vez e os treinos do Strava entram sozinhos. Funciona com o Apple Watch quando ele está ligado ao Strava.</small>
+      <a class="btn strava" href="${stravaAuthUrl()}">Conectar com Strava</a>`}</section>` : ''}
   <section class="card col gap"><h2>Importar do Apple Watch</h2>
     <small>Os treinos do relógio ficam no app Saúde do iPhone. Pra trazer pra cá:</small>
     <ol class="steps"><li>Abra o app <b>Saúde</b> e toque na sua foto, lá em cima.</li><li>Toque em <b>Exportar Todos os Dados de Saúde</b> e salve em <b>Arquivos</b>. Pode levar alguns minutos.</li><li>Volte aqui, toque no botão abaixo e escolha o arquivo <b>exportar.zip</b>.</li></ol>
@@ -238,6 +255,8 @@ document.addEventListener('click', async (e) => {
   if (a === 'cat') { S.cat = v; render(); return; }
   if (a === 'set') { const k = t.dataset.k; S.draft[k] = Number(v); if (k === 'skin') delete S.draft.skinHex; if (k === 'hair') delete S.draft.hairHex; render(); return; }
   if (a === 'toggleimg') { S.draft.useDrawn = !S.draft.useDrawn; render(); return; }
+  if (a === 'strava-sync') { stravaRun('sync'); return; }
+  if (a === 'strava-off') { if (confirm('Desconectar o Strava?')) stravaRun('disconnect'); return; }
   if (a === 'pick') { S.pick = v; render(); return; }
   if (a === 'brandstyle') { S.draft.brandStyle = !S.draft.brandStyle; render(); return; }
   if (a === 'resetcolors') { delete S.draft.topHex; delete S.draft.botHex; render(); return; }
@@ -397,6 +416,12 @@ async function boot() {
     if (S.user) { S.profile = await db.loadProfile(S.user); if (await db.migrateLocal(S.user, S.profile)) S.msg = 'Trouxe seus treinos do modo de teste!'; S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); }
   } catch (err) { S.msg = 'Não consegui conectar: ' + (err.message || err); }
   S.loading = false; render(); if (S.user && S.msg) toast(S.msg);
+  if (S.user && db.online && STRAVA_CLIENT_ID) {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('code') && (qs.get('scope') || '').includes('activity')) { history.replaceState(null, '', location.pathname); S.tab = 'treino'; stravaRun('connect', { code: qs.get('code') }); }
+    else if (qs.get('error')) { history.replaceState(null, '', location.pathname); toast('Conexão com o Strava cancelada.'); }
+    else db.strava('status').then((r) => { S.strava = r; if (r && r.connected && (!r.last_sync || Date.now() / 1000 - r.last_sync > 3600)) stravaRun('sync', {}, true); else render(); }).catch(() => {});
+  }
 }
 boot();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
