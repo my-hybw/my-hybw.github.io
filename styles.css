@@ -67,3 +67,4 @@ button:disabled{opacity:.7}
 .photo{background:var(--card2);border-radius:14px;padding:12px}.filebtn{display:flex;align-items:center;justify-content:center;background:var(--card);cursor:pointer;color:var(--text);font-size:14px}
 .pickimg{width:100%;border-radius:12px;cursor:crosshair;display:block}
 input[type=color]{padding:4px;height:46px}
+.banner.hero{height:230px}.banner.hero img{object-position:50% 2%}.banner.hero .cover-txt{bottom:14px;left:14px}.banner.hero h1{font-size:36px}.banner.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.75))}

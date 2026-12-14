@@ -83,6 +83,7 @@ function viewHome() {
   const p = S.profile, lv = level(p.xp), into = p.xp - (lv - 1) * 250;
   const ms = missions();
   return `
+  <div class="banner hero"><img src="img/capa-forca.jpg" alt=""><div class="cover-txt"><h1>MY-HYBW</h1><p>My Hybrid Workout</p></div></div>
   <section class="card">
     <div class="stage" id="stage" style="height:${S.editing ? 270 : 350}px">${stage()}<span class="pill lvl">Nível ${lv}</span></div>
     ${S.editing ? editor() : `<div class="row gap">
