@@ -91,7 +91,7 @@ function missions() {
 // ---------- telas ----------
 function viewLogin() {
   return `<main class="login">
-  <div class="cover"><img src="img/capa-forca.jpg" alt=""><div class="cover-txt">${icon('M13 2 4 14h7l-1 8 9-12h-7z', 'var(--lime)', 34)}<h1>MY-HYBW</h1><p>Força. Corrida. Hyrox.<br>Seu treino vira jogo, com o seu time.</p></div></div>
+  <div class="cover"><img src="img/capa-login.jpg" alt=""><div class="cover-txt">${icon('M13 2 4 14h7l-1 8 9-12h-7z', 'var(--lime)', 34)}<h1>MY-HYBW</h1><p>Força. Corrida. Hyrox.<br>Seu treino vira jogo, com o seu time.</p></div></div>
   <form class="card" data-form="login">
     <label>Como quer ser chamada(o)?<input name="name" required maxlength="30" placeholder="Seu nome"></label>
     ${db.online ? '<label>Seu e-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@email.com"></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="mínimo 6 caracteres"></label>' : ''}
