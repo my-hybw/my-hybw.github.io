@@ -9,3 +9,9 @@ create table if not exists strava_links (
   last_sync bigint not null default 0
 );
 alter table strava_links enable row level security;
+
+-- Permissão pra função do servidor (service_role) usar as tabelas.
+grant usage on schema public to service_role;
+grant all on table strava_links to service_role;
+grant select, insert, update on table workouts to service_role;
+grant select, update on table profiles to service_role;
