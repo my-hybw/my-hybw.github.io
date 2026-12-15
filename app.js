@@ -186,6 +186,8 @@ function viewTreino() {
 // ---------- Monte seu treino ----------
 const MOD_TINT = { musc: '#5AA9FF', run: 'var(--lime)', hyrox: '#FF9A62' };
 const KIND_MOD = { 'Musculação': 'musc', 'Corrida': 'run', 'Hyrox': 'hyrox' };
+// "Como fazer": abre a busca de vídeos do YouTube (no app do YouTube, se tiver) com o nome do exercício.
+const howTo = (name) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name.replace(/\s*\(.*?\)/g, '') + ' como fazer execução correta');
 function planBuilder() {
   const d = S.planEdit;
   return `<section class="card col gap planb"><div class="row between"><h2>Monte seu treino</h2><button class="linkbtn muted" data-a="plan-cancel">Cancelar</button></div>
@@ -214,7 +216,7 @@ function planCard() {
     ${w.rest ? '<p class="hint">Dia de descanso. Alongue, durma bem e coma direitinho.</p>' : ''}
     ${w.note ? `<small class="pnote">${w.note}</small>` : ''}
     ${w.sessions.map((s2, k) => `<div class="psess" style="--t:${MOD_TINT[KIND_MOD[s2.kind]]}"><div class="row between"><div class="col"><small class="kick">${s2.kind}</small><b>${esc(s2.title)}</b></div><small>~${s2.minutes} min</small></div>
-      ${s2.items.length ? `<ol class="exl">${s2.items.map((e) => `<li class="${e.main ? 'main' : ''}"><span>${esc(e.name)}</span>${e.sets ? `<small>${e.sets}× ${e.reps} · descanso ${e.rest}</small>` : ''}</li>`).join('')}</ol>` : ''}
+      ${s2.items.length ? `<ol class="exl">${s2.items.map((e) => `<li class="${e.main ? 'main' : ''}"><span>${esc(e.name)}</span>${e.sets ? `<small>${e.sets}× ${e.reps} · descanso ${e.rest} · <a class="howto" href="${howTo(e.name)}" target="_blank" rel="noopener">▶ Como fazer</a></small>` : ''}</li>`).join('')}</ol>` : ''}
       ${s2.extra ? `<small class="pextra">${esc(s2.extra)}</small>` : ''}<small>${esc(s2.tip)}</small>
       <button class="ghost" data-a="plan-log" data-v="${sel}:${k}">Fiz esse treino</button></div>`).join('')}
     <button class="linkbtn muted" data-a="plan-shuffle">Trocar os exercícios</button></section>`;
