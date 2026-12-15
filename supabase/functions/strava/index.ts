@@ -10,9 +10,13 @@ const cors = {
 };
 const KIND: Record<string, string> = {
   Run: 'Corrida', TrailRun: 'Corrida', VirtualRun: 'Corrida',
-  WeightTraining: 'Musculação',
-  Crossfit: 'Hyrox', HighIntensityIntervalTraining: 'Hyrox', Workout: 'Hyrox', Rowing: 'Hyrox',
+  WeightTraining: 'Musculação', Pilates: 'Musculação',
+  Crossfit: 'Hyrox', HighIntensityIntervalTraining: 'Hyrox', Workout: 'Hyrox', Rowing: 'Hyrox', VirtualRow: 'Hyrox', Elliptical: 'Hyrox', StairStepper: 'Hyrox',
+  Walk: 'Caminhada', Hike: 'Caminhada',
+  Ride: 'Bike', VirtualRide: 'Bike', MountainBikeRide: 'Bike', GravelRide: 'Bike', EBikeRide: 'Bike',
+  Swim: 'Natação',
 };
+// Qualquer outro tipo do Strava (yoga, tênis, futebol...) entra como "Outro".
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -55,30 +59,35 @@ Deno.serve(async (req) => {
       link = { ...link, access_token: t.access_token, refresh_token: t.refresh_token, expires_at: t.expires_at };
       await admin.from('strava_links').update({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: t.expires_at }).eq('user_id', user.id);
     }
-    const r = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${link.last_sync}&per_page=100`, { headers: { Authorization: 'Bearer ' + link.access_token } });
+    // Sincronizar agora: olha os últimos 90 dias (sem repetir). Automático: desde a última vez, com folga de 2 dias.
+    const now = Math.floor(Date.now() / 1000);
+    const after = body.full || body.action === 'connect' ? now - 90 * 86400 : Math.max(0, link.last_sync - 2 * 86400);
+    const r = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=100`, { headers: { Authorization: 'Bearer ' + link.access_token } });
     if (!r.ok) throw new Error('Strava não liberou os treinos (' + r.status + ')');
     const acts = await r.json();
     let added = 0, xp = 0, newest = link.last_sync;
     for (const a of acts) {
       const ts = Math.floor(new Date(a.start_date).getTime() / 1000);
       if (ts > newest) newest = ts;
-      const kind = KIND[a.sport_type] || KIND[a.type];
-      if (!kind) continue;
+      const kind = KIND[a.sport_type] || KIND[a.type] || 'Outro';
       const note = 'Strava #' + a.id;
       const { data: dup } = await admin.from('workouts').select('id').eq('user_id', user.id).eq('note', note).maybeSingle();
       if (dup) continue;
       const dur = Math.max(1, Math.round((a.moving_time || 0) / 60));
       const rpe = Math.min(10, Math.max(1, a.perceived_exertion ? Math.round(a.perceived_exertion) : 6));
       const gx = 40 + rpe * 8 + Math.min(60, Math.round(dur / 2));
-      await admin.from('workouts').insert({ user_id: user.id, kind, duration_min: dur, distance_km: a.distance ? Math.round(a.distance / 10) / 100 : null, rpe, note, xp: gx, created_at: a.start_date });
+      const row = { user_id: user.id, kind, duration_min: dur, distance_km: a.distance ? Math.round(a.distance / 10) / 100 : null, rpe, note, xp: gx, created_at: a.start_date };
+      let { error: insErr } = await admin.from('workouts').insert({ ...row, title: a.name || null });
+      if (insErr && /title/.test(insErr.message)) ({ error: insErr } = await admin.from('workouts').insert(row));
+      if (insErr) throw new Error('Não consegui salvar o treino: ' + insErr.message);
       added++; xp += gx;
     }
-    await admin.from('strava_links').update({ last_sync: newest }).eq('user_id', user.id);
+    await admin.from('strava_links').update({ last_sync: Math.max(newest, link.last_sync) }).eq('user_id', user.id);
     if (xp) {
       const { data: p } = await admin.from('profiles').select('xp').eq('id', user.id).single();
       await admin.from('profiles').update({ xp: (p?.xp || 0) + xp }).eq('id', user.id);
     }
-    return json({ connected: true, added, xp });
+    return json({ connected: true, added, xp, seen: acts.length });
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);
   }

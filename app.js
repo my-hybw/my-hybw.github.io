@@ -10,8 +10,14 @@ const S = { user: null, profile: null, workouts: [], exams: [], rank: [], tab: '
 const KINDS = {
   'Musculação': { tint: '#5AA9FF', icon: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', dist: false },
   'Corrida': { tint: '#C6F432', icon: 'M13 4a2 2 0 1 0 0 .1M7 21l3-6 3 2v4M10 15l1-5 4 3h4M8 10l3-2', dist: true },
-  'Hyrox': { tint: '#FF9A62', icon: 'M13 2 4 14h7l-1 8 9-12h-7z', dist: true }
+  'Hyrox': { tint: '#FF9A62', icon: 'M13 2 4 14h7l-1 8 9-12h-7z', dist: true },
+  // tipos que só chegam do Strava/Apple (não aparecem no formulário)
+  'Caminhada': { tint: '#7FD1AE', icon: 'M13 4a2 2 0 1 0 0 .1M9 21l2-7 3 3v4M11 14l1-5 3 3h3', dist: true, extra: true },
+  'Bike': { tint: '#B69CFF', icon: 'M5 18a3 3 0 1 0 0-.1M19 18a3 3 0 1 0 0-.1M5 18l4-8h6l4 8M9 10l3 8M12 6h3', dist: true, extra: true },
+  'Natação': { tint: '#5AD1FF', icon: 'M2 18c2 0 2-1.5 4-1.5S8 18 10 18s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M8 13l4-6 4 3M15 6a2 2 0 1 0 0 .1', dist: true, extra: true },
+  'Outro': { tint: '#C4CAD3', icon: 'M12 3v18M3 12h18', dist: false, extra: true }
 };
+const kindOf = (k) => KINDS[k] || KINDS.Outro;
 const BLOOD = [['Vitamina D', 'ng/mL', 30, 100], ['Vitamina B12', 'pg/mL', 200, 900], ['Ferritina', 'ng/mL', 15, 150], ['Ferro', 'µg/dL', 50, 170], ['Magnésio', 'mg/dL', 1.7, 2.4], ['Hemoglobina', 'g/dL', 12, 16]];
 const BIO = [['Peso', 'kg'], ['Gordura', '%'], ['Massa muscular', 'kg'], ['Água corporal', '%']];
 const BRANDS = [['Nike', 'https://www.nike.com.br'], ['Adidas', 'https://www.adidas.com.br'], ['Asics', 'https://www.asics.com.br'], ['Puma', 'https://br.puma.com'], ['Mizuno', 'https://www.mizuno.com.br'], ['Olympikus', 'https://www.olympikus.com.br']];
@@ -42,7 +48,7 @@ const APPS = (() => {
 
 const icon = (d, color = 'currentColor', size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" style="stroke:${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const TABS = [['home', 'Início', 'M3 11l9-8 9 8M5 10v10h14V10'], ['treino', 'Treino', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12'], ['saude', 'Saúde', 'M3 12h4l2-5 4 10 2-5h6'], ['dieta', 'Dieta', 'M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-2 2-2 7 0 9v9'], ['looks', 'Looks', 'M8 3l4 3 4-3 5 4-3 4-2-1v11H8V10l-2 1-3-4z']];
-const TITLES = { home: ['Seu personagem', 'Início'], treino: ['Diário de treino', 'Treino'], saude: ['Seus exames', 'Saúde'], dieta: ['Plano alimentar', 'Dieta'], looks: ['Monte seu look', 'Looks'] };
+const TITLES = { diario: ['Seus treinos', 'Meu diário'], home: ['Seu personagem', 'Início'], treino: ['Diário de treino', 'Treino'], saude: ['Seus exames', 'Saúde'], dieta: ['Plano alimentar', 'Dieta'], looks: ['Monte seu look', 'Looks'] };
 
 const ACCENTS = [['Lima', '#C6F432'], ['Laranja', '#FF9A62'], ['Rosa', '#F28DB2'], ['Azul', '#5AA9FF'], ['Lilás', '#B69CFF'], ['Branco', '#F2F4F7']];
 const applyAccent = () => { const c = (S.profile && S.profile.avatar && S.profile.avatar.accent) || '#C6F432'; document.documentElement.style.setProperty('--lime', c); };
@@ -55,7 +61,7 @@ async function stravaRun(action, extra, silent) {
     if (action === 'connect' && !(r && r.connected)) throw new Error('o Strava autorizou, mas a conexão não ficou salva no Supabase. Rode o supabase-strava.sql no SQL Editor e atualize o código da função Strava.');
     if (r && r.xp) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; await refresh(); }
     S.stravaBusy = false;
-    if (silent && !(r && r.added)) render(); else if (action !== 'status') toast(r && r.added ? `${r.added} treinos do Strava! +${r.xp} XP` : r && r.connected ? 'Strava em dia, nenhum treino novo.' : 'Strava desconectado.');
+    if (silent && !(r && r.added)) render(); else if (action !== 'status') toast(r && r.added ? `${r.added} treinos do Strava! +${r.xp} XP` : r && r.connected ? `Strava em dia: ${r.seen ?? 0} atividades nos últimos 90 dias, nenhuma nova.` : 'Strava desconectado.');
     else render();
   } catch (err) { S.stravaBusy = false; S.stravaErr = String(err.message || err); toast('Strava: ' + S.stravaErr); }
 }
@@ -148,7 +154,7 @@ function viewTreino() {
   return `<div class="banner"><img src="img/capa-corrida.jpg" alt=""><b>Cada treino conta.</b></div>
   <form class="card col gap" data-form="workout">
     <h2>Registrar treino</h2>
-    <div class="chips">${Object.keys(KINDS).map((n) => `<button type="button" class="chip ${S.kind === n ? 'on' : ''}" data-a="kind" data-v="${n}">${n}</button>`).join('')}</div>
+    <div class="chips">${Object.keys(KINDS).filter((n) => !KINDS[n].extra).map((n) => `<button type="button" class="chip ${S.kind === n ? 'on' : ''}" data-a="kind" data-v="${n}">${n}</button>`).join('')}</div>
     <div class="grid2"><label>Duração (min)<input name="duration" type="number" inputmode="numeric" min="1" max="600" required value="60"></label>
     ${k.dist ? '<label>Distância (km)<input name="distance" type="number" inputmode="decimal" step="0.1" min="0" max="200" placeholder="8"></label>' : '<label>Séries (opcional)<input name="sets" type="number" inputmode="numeric" min="0" placeholder="18"></label>'}</div>
     <div class="row between"><small>Esforço percebido (RPE)</small><b>${S.rpe}/10 · ${rpeLabel}</b></div>
@@ -166,10 +172,71 @@ function viewTreino() {
     <ol class="steps"><li>Abra o app <b>Saúde</b> e toque na sua foto, lá em cima.</li><li>Toque em <b>Exportar Todos os Dados de Saúde</b> e salve em <b>Arquivos</b>. Pode levar alguns minutos.</li><li>Volte aqui, toque no botão abaixo e escolha o arquivo <b>exportar.zip</b>.</li></ol>
     <label class="filebtn photo-cta">${S.importing ? esc(S.importing) : 'Escolher arquivo do Saúde'}<input type="file" accept=".zip,.xml,application/zip,text/xml" data-health hidden></label>
     <small>Trazemos corridas, musculação e treinos funcionais dos últimos 60 dias, sem repetir. O arquivo é lido só no seu celular.</small></section>
-  <div class="sect"><h2>Histórico</h2><small>${ws.length} treinos</small></div>
-  ${ws.length ? ws.map((w) => `<div class="item"><span class="kicon" style="background:${(KINDS[w.kind] || KINDS.Hyrox).tint}">${icon((KINDS[w.kind] || KINDS.Hyrox).icon, '#0F1217', 20)}</span>
-    <div class="grow col"><b>${esc(w.kind)}</b><small>${new Date(w.created_at).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${w.duration_min} min${w.distance_km ? ' · ' + fmt(w.distance_km) + ' km' : ''}${w.note ? ' · ' + esc(w.note) : ''}</small></div>
-    <div class="col end"><b>RPE ${w.rpe}</b><small class="xp">+${w.xp} XP</small></div><button class="x" aria-label="Apagar treino" data-a="del-w" data-v="${w.id}">×</button></div>`).join('') : '<p class="hint">Nenhum treino ainda. Bora registrar o primeiro!</p>'}`;
+  <button class="diary-cta" data-a="tab" data-v="diario"><span class="col"><b>Meu diário de treinos</b><small>${ws.length} treinos · fotos, estatísticas e mais</small></span>${icon('M9 6l6 6-6 6', 'currentColor', 22)}</button>`;
+}
+
+// ---------- Meu diário ----------
+const dayKey = (d) => { const x = new Date(d); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); };
+function streak(ws) {
+  const days = new Set(ws.map((w) => dayKey(w.created_at))); const d = new Date(); let n = 0;
+  if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  while (days.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+const stravaId = (w) => { const m = /^Strava #(\d+)/.exec(w.note || ''); return m && m[1]; };
+const pace = (w) => (w.distance_km && w.duration_min && ['Corrida', 'Caminhada'].includes(w.kind) ? (() => { const p = w.duration_min / w.distance_km; return Math.floor(p) + ':' + String(Math.round((p % 1) * 60)).padStart(2, '0') + '/km'; })() : null);
+const FILTERS = ['Todos', 'Corrida', 'Musculação', 'Hyrox', 'Outros'];
+function viewDiario() {
+  const ws = realWorkouts(), f = S.dfilter || 'Todos';
+  const list = f === 'Todos' ? ws : ws.filter((w) => (f === 'Outros' ? kindOf(w.kind).extra : w.kind === f));
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const mws = ws.filter((w) => new Date(w.created_at) >= m0);
+  const mins = mws.reduce((a, w) => a + (w.duration_min || 0), 0), km = mws.reduce((a, w) => a + Number(w.distance_km || 0), 0);
+  const wk0 = weekStart(), weeks = [...Array(8)].map((_, i) => { const a = new Date(wk0); a.setDate(a.getDate() - 7 * (7 - i)); const b = new Date(a); b.setDate(b.getDate() + 7); return ws.filter((w) => { const t = new Date(w.created_at); return t >= a && t < b; }).reduce((s2, w) => s2 + (w.duration_min || 0), 0); });
+  const wmax = Math.max(60, ...weeks);
+  const photos = {}; for (const ph of S.photos || []) (photos[ph.workout_id] = photos[ph.workout_id] || []).push(ph);
+  const mes = new Date().toLocaleDateString('pt-BR', { month: 'long' });
+  return `<div class="banner hero diary"><img src="img/capa-corrida.jpg" alt=""><div class="cover-txt"><small class="kick">Nível ${level(S.profile.xp)} · ${fmt(S.profile.xp, 0)} XP</small><h1>${esc(S.profile.name)}</h1><p>Seu diário de treinos</p></div></div>
+  <button class="linkbtn back" data-a="tab" data-v="treino">← Voltar pro Treino</button>
+  <section class="card col gap"><div class="row between"><h2>Em ${mes}</h2>${streak(ws) ? `<span class="tag">🔥 ${streak(ws)} dia${streak(ws) > 1 ? 's' : ''} seguidos</span>` : ''}</div>
+    <div class="grid3"><div class="tile"><small>Treinos</small><span class="big">${mws.length}</span></div><div class="tile"><small>Horas</small><span class="big">${fmt(mins / 60)}</span></div><div class="tile"><small>Km</small><span class="big">${fmt(km)}</span></div></div>
+    <small>Minutos por semana</small>
+    <div class="weeks">${weeks.map((v, i) => `<div class="wcol"><i style="height:${Math.max(3, Math.round((v / wmax) * 100))}%" class="${i === 7 ? 'now' : ''}"></i><small>${i === 7 ? 'esta' : v ? v : ''}</small></div>`).join('')}</div>
+  </section>
+  ${S.photosErr ? `<p class="hint warn">${esc(S.photosErr)}</p>` : ''}
+  <div class="chips fil">${FILTERS.map((n) => `<button class="chip ${f === n ? 'on' : ''}" data-a="dfilter" data-v="${n}">${n}</button>`).join('')}</div>
+  ${list.length ? list.map((w) => wcard(w, photos[w.id] || [])).join('') : '<p class="hint">Nenhum treino aqui ainda.</p>'}
+  ${S.viewer ? `<div class="viewer" data-a="viewer-close"><img src="${S.viewer.src || S.viewer.thumb}" alt="Foto do treino"><div class="row gap vbar"><button class="ghost" data-a="viewer-close">Fechar</button><button class="ghost danger" data-a="photo-del" data-v="${S.viewer.id}">Apagar foto</button></div></div>` : ''}`;
+}
+function wcard(w, phs) {
+  const k = kindOf(w.kind), sid = stravaId(w), p = pace(w), editing = S.editW === String(w.id);
+  const note = sid ? '' : w.note;
+  const date = new Date(w.created_at);
+  return `<article class="card col gap wk">
+    <div class="row gap"><span class="kicon" style="background:${k.tint}">${icon(k.icon, '#0F1217', 20)}</span>
+      <div class="grow col"><b>${esc(w.title || w.kind)}</b><small>${date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' })} · ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${w.title ? ' · ' + esc(w.kind) : ''}</small></div>
+      <span class="xp">+${w.xp} XP</span></div>
+    <div class="wstats"><div><small>Tempo</small><b>${w.duration_min} min</b></div>${w.distance_km ? `<div><small>Distância</small><b>${fmt(w.distance_km, 2)} km</b></div>` : ''}${p ? `<div><small>Ritmo</small><b>${p}</b></div>` : ''}<div><small>Esforço</small><b>RPE ${w.rpe}</b></div></div>
+    ${note && !editing ? `<p class="wnote">${esc(note)}</p>` : ''}
+    ${editing ? `<form class="col gap" data-form="wedit" data-v="${w.id}"><label>Título<input name="title" maxlength="60" value="${esc(w.title || '')}" placeholder="${esc(w.kind)}"></label>
+      ${sid ? '' : `<label>Anotação<input name="note" maxlength="160" value="${esc(w.note || '')}"></label>`}
+      <label>Esforço (RPE 1 a 10)<input name="rpe" type="number" min="1" max="10" value="${w.rpe}"></label>
+      <div class="row gap"><button class="primary grow" type="submit">Salvar</button><button class="ghost" type="button" data-a="wedit-cancel">Cancelar</button></div></form>` : ''}
+    <div class="phgrid">${phs.map((ph) => `<button class="ph" data-a="photo-open" data-v="${ph.id}"><img src="${ph.thumb}" alt="Foto do treino"></button>`).join('')}
+      <label class="ph add">${S.uploading === String(w.id) ? '…' : icon('M12 5v14M5 12h14', 'currentColor', 22) + '<small>Foto</small>'}<input type="file" accept="image/*" multiple data-wphoto="${w.id}" hidden></label></div>
+    <div class="row gap wfoot">${sid ? `<a class="stravalink" href="https://www.strava.com/activities/${sid}" target="_blank" rel="noopener">Ver no Strava</a>` : ''}<span class="grow"></span>
+      <button class="linkbtn" data-a="wedit" data-v="${w.id}">Editar</button><button class="linkbtn muted" data-a="del-w" data-v="${w.id}">Apagar</button></div>
+  </article>`;
+}
+async function loadPhotos() { try { S.photos = await db.listPhotos(S.user); S.photosErr = ''; } catch (err) { S.photos = []; S.photosErr = String(err.message || err); } }
+const shrink = (img, max, q) => { const sc = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
+const loadImg = (file) => new Promise((ok, no) => { const u = URL.createObjectURL(file), img = new Image(); img.onload = () => { ok(img); setTimeout(() => URL.revokeObjectURL(u), 1000); }; img.onerror = () => no(new Error('não consegui abrir a imagem')); img.src = u; });
+async function uploadPhotos(wid, files) {
+  S.uploading = wid; render();
+  try {
+    for (const f of files) { const img = await loadImg(f); const row = await db.addPhoto(S.user, Number(wid), shrink(img, 420, 0.75), shrink(img, 1400, 0.82)); S.photos = [...(S.photos || []), row]; }
+    S.uploading = ''; toast(files.length > 1 ? 'Fotos salvas!' : 'Foto salva!');
+  } catch (err) { S.uploading = ''; toast('Foto: ' + (err.message || err)); }
 }
 
 function latest(name) { const xs = S.exams.filter((e) => e.name === name); return [xs[0], xs[1]]; }
@@ -222,13 +289,13 @@ function render() {
   if (S.loading) { $app.innerHTML = '<div class="splash">Carregando…</div>'; return; }
   if (!S.user || !S.profile) { $app.innerHTML = viewLogin(); return; }
   const [kick, title] = TITLES[S.tab];
-  const views = { home: viewHome, treino: viewTreino, saude: viewSaude, dieta: viewDieta, looks: viewLooks };
+  const views = { diario: viewDiario, home: viewHome, treino: viewTreino, saude: viewSaude, dieta: viewDieta, looks: viewLooks };
   $app.innerHTML = `<header><div class="col"><small class="kick">${kick}</small><h1>${title}</h1></div><span class="pill">${icon('M13 2 4 14h7l-1 8 9-12h-7z', 'var(--lime)', 16)} ${fmt(S.profile.xp, 0)} XP</span></header>
   <main id="main">${S.msg ? `<div class="toast">${esc(S.msg)}</div>` : ''}${views[S.tab]()}</main>
   <nav>${TABS.map(([k, l, d]) => `<button class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${icon(d)}<span>${l}</span></button>`).join('')}</nav>`;
 }
 
-function toast(m) { S.msg = m; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.msg = ''; render(); }, 2600); }
+function toast(m) { S.msg = m; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.msg = ''; render(); }, m.length > 50 ? 5000 : 2600); }
 async function gainXp(n) { S.profile.xp = Math.max(0, S.profile.xp + n); await db.saveProfile(S.profile); }
 async function refresh() {
   [S.workouts, S.exams] = await Promise.all([db.listWorkouts(S.user), db.listExams(S.user)]);
@@ -249,14 +316,20 @@ document.addEventListener('click', async (e) => {
   }
   const t = e.target.closest('[data-a]'); if (!t) return;
   const a = t.dataset.a, v = t.dataset.v;
-  if (a === 'tab') { S.tab = v; S.editing = false; render(); window.scrollTo(0, 0); return; }
+  if (a === 'tab') { S.tab = v; S.editing = false; S.viewer = null; if (v === 'diario' && !S.photos) { S.photos = []; render(); await loadPhotos(); } render(); window.scrollTo(0, 0); return; }
+  if (a === 'dfilter') { S.dfilter = v; render(); return; }
+  if (a === 'wedit') { S.editW = v; render(); return; }
+  if (a === 'wedit-cancel') { S.editW = null; render(); return; }
+  if (a === 'photo-open') { const ph = (S.photos || []).find((x) => String(x.id) === v); if (!ph) return; S.viewer = { ...ph }; render(); const src = await db.getPhoto(S.user, ph.id); if (S.viewer && S.viewer.id === ph.id && src) { S.viewer.src = src; render(); } return; }
+  if (a === 'viewer-close') { if (e.target.closest('img')) return; S.viewer = null; render(); return; }
+  if (a === 'photo-del') { e.stopPropagation(); if (!confirm('Apagar esta foto?')) return; await db.deletePhoto(S.user, S.viewer.id); S.photos = S.photos.filter((x) => x.id !== S.viewer.id); S.viewer = null; render(); return; }
   if (a === 'edit') { S.editing = true; S.draft = structuredClone({ ...DEFAULT_AVATAR, ...S.profile.avatar, brand: S.profile.brand || 0 }); render(); return; }
   if (a === 'edit-photo') { S.editing = true; S.cat = 'pele'; S.draft = structuredClone({ ...DEFAULT_AVATAR, ...S.profile.avatar, brand: S.profile.brand || 0 }); render(); setTimeout(() => { const i = document.querySelector('input[data-photo]'); if (i) i.click(); }, 50); return; }
   if (a === 'cancel') { S.editing = false; S.draft = null; render(); return; }
   if (a === 'cat') { S.cat = v; render(); return; }
   if (a === 'set') { const k = t.dataset.k; S.draft[k] = Number(v); if (k === 'skin') delete S.draft.skinHex; if (k === 'hair') delete S.draft.hairHex; render(); return; }
   if (a === 'toggleimg') { S.draft.useDrawn = !S.draft.useDrawn; render(); return; }
-  if (a === 'strava-sync') { stravaRun('sync'); return; }
+  if (a === 'strava-sync') { stravaRun('sync', { full: true }); return; }
   if (a === 'strava-off') { if (confirm('Desconectar o Strava?')) stravaRun('disconnect'); return; }
   if (a === 'pick') { S.pick = v; render(); return; }
   if (a === 'brandstyle') { S.draft.brandStyle = !S.draft.brandStyle; render(); return; }
@@ -272,7 +345,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'wear') { S.profile.avatar = { ...S.profile.avatar, outfit: Number(v) }; await db.saveProfile(S.profile); toast('Look aplicado no avatar!'); return; }
   if (a === 'del-w') {
     const w = S.workouts.find((x) => String(x.id) === v); if (!w || !confirm('Apagar este treino?')) return;
-    await db.deleteWorkout(S.user, w.id); await gainXp(-w.xp); await refresh(); render(); return;
+    await db.deleteWorkout(S.user, w.id); await gainXp(-w.xp); if (S.photos) S.photos = S.photos.filter((p) => p.workout_id !== w.id); await refresh(); render(); return;
   }
   if (a === 'protein') { await db.addWorkout(S.user, { kind: 'Proteína', duration_min: 0, rpe: 1, xp: 10 }); await gainXp(10); await refresh(); toast('+10 XP! Proteína batida.'); return; }
   if (a === 'logout') { if (!confirm(db.online ? 'Sair da conta?' : 'Sair apaga os dados deste aparelho. Continuar?')) return; await db.signOut(); S.user = null; S.profile = null; render(); }
@@ -356,6 +429,7 @@ document.addEventListener('change', (e) => {
       S.profile.avatar = { ...S.draft }; await db.saveProfile(S.profile); toast('Imagem de avatar salva!'); }; img.src = rd.result; };
     rd.readAsDataURL(e.target.files[0]); return;
   }
+  if (e.target.matches('[data-wphoto]') && e.target.files.length) { uploadPhotos(e.target.dataset.wphoto, [...e.target.files]); return; }
   if (e.target.matches('[data-health]') && e.target.files[0]) { importHealth(e.target.files[0]).catch((err) => { S.importing = ''; toast('Não consegui ler o arquivo: ' + (err.message || err)); }); return; }
   if (!e.target.matches('[data-photo]') || !e.target.files[0]) return;
   const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = () => {
@@ -393,6 +467,12 @@ document.addEventListener('submit', async (e) => {
       const note = [fd.note, fd.sets ? fd.sets + ' séries' : ''].filter(Boolean).join(' · ');
       await db.addWorkout(S.user, { kind: S.kind, duration_min: dur, distance_km: fd.distance ? Number(fd.distance) : null, rpe: S.rpe, note: note || null, xp });
       await gainXp(xp); await refresh(); toast(`Treino salvo! +${xp} XP`); return;
+    }
+    if (f.dataset.form === 'wedit') {
+      const id = S.workouts.find((x) => String(x.id) === f.dataset.v).id;
+      const patch = { title: (fd.title || '').trim() || null, rpe: Math.min(10, Math.max(1, Number(fd.rpe) || 6)) };
+      if ('note' in fd) patch.note = fd.note.trim() || null;
+      await db.updateWorkout(S.user, id, patch); S.editW = null; await refresh(); toast('Treino atualizado!'); return;
     }
     if (f.dataset.form === 'exam') {
       if (S.examType === 'bio') {

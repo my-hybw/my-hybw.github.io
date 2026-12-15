@@ -67,7 +67,7 @@ export async function saveProfile(p) {
 
 export async function listWorkouts(user) {
   if (!online) return (lget().workouts || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const { data } = await sb.from('workouts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(100);
+  const { data } = await sb.from('workouts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(300);
   return data || [];
 }
 
@@ -79,8 +79,45 @@ export async function addWorkout(user, w) {
 }
 
 export async function deleteWorkout(user, id) {
-  if (!online) { const d = lget(); d.workouts = (d.workouts || []).filter((w) => w.id !== id); lset(d); return; }
+  if (!online) { const d = lget(); d.workouts = (d.workouts || []).filter((w) => w.id !== id); d.photos = (d.photos || []).filter((p) => p.workout_id !== id); lset(d); return; }
   await sb.from('workouts').delete().eq('id', id).eq('user_id', user.id);
+}
+
+export async function updateWorkout(user, id, patch) {
+  if (!online) { const d = lget(); d.workouts = (d.workouts || []).map((w) => (w.id === id ? { ...w, ...patch } : w)); lset(d); return; }
+  const { error } = await sb.from('workouts').update(patch).eq('id', id).eq('user_id', user.id);
+  if (error) throw new Error(/title/.test(error.message) ? 'Falta rodar o supabase-diario.sql no Supabase.' : error.message);
+}
+
+// Fotos dos treinos: miniatura (lista) + versão grande (abre ao tocar).
+export async function listPhotos(user) {
+  if (!online) return (lget().photos || []).map(({ full_img, ...p }) => p);
+  const { data, error } = await sb.from('workout_photos').select('id, workout_id, thumb').eq('user_id', user.id).order('created_at');
+  if (error) throw new Error('Fotos ainda não ativadas: rode o supabase-diario.sql no Supabase.');
+  return data || [];
+}
+
+export async function getPhoto(user, id) {
+  if (!online) return ((lget().photos || []).find((p) => p.id === id) || {}).full_img;
+  const { data } = await sb.from('workout_photos').select('full_img').eq('id', id).eq('user_id', user.id).maybeSingle();
+  return data && data.full_img;
+}
+
+export async function addPhoto(user, workout_id, thumb, full_img) {
+  if (!online) {
+    const d = lget(); const row = { id: Date.now(), workout_id, thumb, full_img: thumb };
+    d.photos = [...(d.photos || []), row];
+    try { lset(d); } catch { throw new Error('Sem espaço no modo de teste. Entre com e-mail pra guardar mais fotos.'); }
+    return row;
+  }
+  const { data, error } = await sb.from('workout_photos').insert({ workout_id, user_id: user.id, thumb, full_img }).select('id, workout_id, thumb').single();
+  if (error) throw new Error(/workout_photos/.test(error.message) ? 'Fotos ainda não ativadas: rode o supabase-diario.sql no Supabase.' : error.message);
+  return data;
+}
+
+export async function deletePhoto(user, id) {
+  if (!online) { const d = lget(); d.photos = (d.photos || []).filter((p) => p.id !== id); lset(d); return; }
+  await sb.from('workout_photos').delete().eq('id', id).eq('user_id', user.id);
 }
 
 export async function listExams(user) {
