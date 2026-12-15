@@ -162,14 +162,20 @@ export async function strava(action, extra = {}) {
   return data;
 }
 
-// Plano de treino ("Monte seu treino"): fica guardado só pra própria pessoa (dados da conta), sem tabela nova.
-export async function loadPlan(user) {
-  if (!online) return lget().plan || null;
+// Plano de treino e dieta: ficam só pra própria pessoa (dados da conta), sem tabela nova.
+async function getMeta(key) {
+  if (!online) return lget()[key] || null;
   const { data } = await sb.auth.getUser();
-  return (data && data.user && data.user.user_metadata && data.user.user_metadata.plan) || null;
+  return (data && data.user && data.user.user_metadata && data.user.user_metadata[key]) || null;
 }
-export async function savePlan(user, plan) {
-  if (!online) { const d = lget(); d.plan = plan; lset(d); return; }
-  const { error } = await sb.auth.updateUser({ data: { plan } });
+async function setMeta(key, val) {
+  if (!online) { const d = lget(); d[key] = val; lset(d); return; }
+  const { data: cur } = await sb.auth.getUser();
+  const meta = { ...((cur && cur.user && cur.user.user_metadata) || {}), [key]: val };
+  const { error } = await sb.auth.updateUser({ data: meta });
   if (error) throw new Error(error.message);
 }
+export const loadPlan = () => getMeta('plan');
+export const savePlan = (user, plan) => setMeta('plan', plan);
+export const loadDiet = () => getMeta('diet');
+export const saveDiet = (user, diet) => setMeta('diet', diet);

@@ -1,3 +1,4 @@
+import { DIET_GOALS, RESTR, MEALS_N, DEFAULT_DIET, targets as dietTargets, generateDiet, shopping } from './diet.js';
 import { DAYS, MODS, GOALS, LEVELS, RUN_GOALS, DEFAULT_PLAN, generate } from './plan.js';
 import * as db from './data.js';
 import { STRAVA_CLIENT_ID } from './config.js';
@@ -222,6 +223,52 @@ function planCard() {
     <button class="linkbtn muted" data-a="plan-shuffle">Trocar os exercícios</button></section>`;
 }
 
+// ---------- Monte sua dieta ----------
+const DISCLAIMER = 'Orientação geral, calculada por fórmulas. Não substitui nutricionista, principalmente com alergia, gestação ou alguma condição de saúde.';
+function planWeek() { // treinos por semana e dias de treino, vindos do "Monte seu treino"
+  if (!S.plan) return null;
+  const days = S.plan.days.map((d) => d.length);
+  return { sessions: days.reduce((a, b) => a + b, 0), trainDays: days.filter(Boolean).length, today: days[(new Date().getDay() + 6) % 7] > 0 };
+}
+function dietBuilder() {
+  const d = S.dietEdit, pw = planWeek();
+  const inp = (k, label, ph, mode = 'decimal') => `<label>${label}<input data-dk="${k}" inputmode="${mode}" value="${esc(d[k] ?? '')}" placeholder="${ph}"></label>`;
+  return `<section class="card col gap planb"><div class="row between"><h2>Monte sua dieta</h2><button class="linkbtn muted" data-a="diet-cancel">Cancelar</button></div>
+    <small>1. Sobre você</small>
+    <div class="chips">${[['F', 'Mulher'], ['M', 'Homem']].map(([k, n]) => `<button class="chip ${d.sex === k ? 'on' : ''}" data-a="dset" data-k="sex" data-v="${k}">${n}</button>`).join('')}</div>
+    <div class="grid2">${inp('age', 'Idade', '30', 'numeric')}${inp('kg', 'Peso (kg)', '62')}${inp('cm', 'Altura (cm)', '165', 'numeric')}${inp('fat', 'Gordura % (opcional)', 'da bioimpedância')}</div>
+    <small>2. Objetivo</small>
+    <div class="chips wrap">${DIET_GOALS.map(([k, n]) => `<button class="chip ${d.goal === k ? 'on' : ''}" data-a="dset" data-k="goal" data-v="${k}">${n}</button>`).join('')}</div>
+    <small>3. Restrições (marque o que valer pra você)</small>
+    <div class="chips wrap">${RESTR.map(([k, n]) => `<button class="chip ${d.restr.includes(k) ? 'on' : ''}" data-a="drestr" data-v="${k}">${n}</button>`).join('')}</div>
+    <label>Alergias ou o que você não come (separe por vírgula)<input data-dk="avoid" value="${esc(d.avoid || '')}" placeholder="Ex.: tilápia, macarrão, banana"></label>
+    <small>4. Refeições por dia</small>
+    <div class="chips">${MEALS_N.map((n) => `<button class="chip ${d.meals === n ? 'on' : ''}" data-a="dset" data-k="meals" data-v="${n}">${n}</button>`).join('')}</div>
+    ${pw ? `<small class="hint">Usei seu plano de treino: ${pw.sessions} treinos em ${pw.trainDays} dias por semana.</small>` : inp('perWeek', 'Quantos treinos por semana?', '5', 'numeric')}
+    <small class="hint">${DISCLAIMER}</small>
+    <button class="primary" data-a="diet-save">${S.dietBusy ? 'Montando…' : 'Gerar minha dieta'}</button></section>`;
+}
+function dietCard(trainedToday) {
+  if (S.dietEdit) return dietBuilder();
+  if (!S.diet) return `<button class="plan-cta" data-a="diet-new"><span class="plus">+</span><span class="col"><b>Monte sua dieta</b><small>Conte seu objetivo e suas restrições, e o app monta seu cardápio de dia de treino e de descanso.</small></span></button>`;
+  const pw = planWeek(), sessions = pw ? pw.sessions : Number(S.diet.perWeek) || 4, tDays = pw ? pw.trainDays : Math.min(7, sessions);
+  const tg = dietTargets(S.diet, sessions);
+  if (!tg) return `<section class="card col gap"><p class="hint">Faltou peso ou altura.</p><button class="primary" data-a="diet-edit">Completar</button></section>`;
+  const dayType = S.dietDay || ((pw ? pw.today : trainedToday) ? 'train' : 'rest');
+  const T = tg[dayType], menu = generateDiet(S.diet, tg, dayType);
+  return `<section class="card col gap"><div class="row between"><h2>Sua dieta</h2><button class="linkbtn" data-a="diet-edit">Editar</button></div>
+    <div class="chips">${[['train', 'Dia de treino'], ['rest', 'Dia de descanso']].map(([k, n]) => `<button class="chip ${dayType === k ? 'on' : ''}" data-a="dday" data-v="${k}">${n}</button>`).join('')}</div>
+    <b class="big">${fmt(T.kcal, 0)} <small>kcal</small></b>
+    <div class="grid3"><div class="tile"><small>Proteína</small><b>${T.p} g</b></div><div class="tile"><small>Carboidrato</small><b>${T.c} g</b></div><div class="tile"><small>Gordura</small><b>${T.f} g</b></div></div>
+    <small>💧 Água: uns ${fmt(tg.water)} litros por dia (mais nos dias de treino longo).</small></section>
+  ${menu.meals.map((m) => `<section class="card col gap meal"><div class="row between"><b>${m.name}</b><small>${m.kcal} kcal · P ${m.p} · C ${m.c} · G ${m.f}</small></div>
+    <ul class="mlist">${m.items.map((it) => `<li><span>${esc(it.name)}</span><b>${esc(it.qty)}</b></li>`).join('')}</ul></section>`).join('')}
+  <div class="row gap"><button class="ghost grow" data-a="diet-shuffle">Trocar cardápio</button><button class="ghost grow" data-a="diet-shop">${S.showShop ? 'Esconder lista' : 'Lista de compras'}</button></div>
+  ${S.showShop ? `<section class="card col gap"><h2>Lista da semana</h2><small>Quantidades aproximadas (alimento pronto/cozido).</small>
+    ${shopping(S.diet, tg, tDays).map((x) => `<div class="line"><span class="grow">${esc(x.name)} · <b>${x.qty}</b></span><a href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(x.name.replace(/\s*\(.*?\)/g, '').replace(/ (cozid[oa]|grelhad[oa]|assad[oa]|refogado)$/i, ''))}" target="_blank" rel="noopener">Preços</a></div>`).join('')}</section>` : ''}
+  <p class="hint">${DISCLAIMER}</p>`;
+}
+
 // ---------- Meu diário ----------
 const dayKey = (d) => { const x = new Date(d); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); };
 function streak(ws) {
@@ -315,8 +362,9 @@ function viewDieta() {
     macros = `<b class="big">${fmt(kcal, 0)} <small>kcal</small></b><div class="grid3"><div class="tile"><small>Proteína</small><b>${pr} g</b></div><div class="tile"><small>Carboidrato</small><b>${carb} g</b></div><div class="tile"><small>Gordura</small><b>${fat} g</b></div></div>
     <p class="hint">Estimativa geral pra quem treina forte (${fmt(kg)} kg${trainedToday ? ', dia de treino' : ''}). Uma nutricionista ajusta pra você.</p>`;
   }
-  return `<section class="card col gap"><div class="row between"><h2>Meta de hoje</h2><small>${trainedToday ? 'dia de treino' : 'dia de descanso'}</small></div>${macros}
-    <button class="${protToday ? 'ghost' : 'primary'}" data-a="protein" ${protToday ? 'disabled' : ''}>${protToday ? 'Proteína de hoje batida ✓' : 'Bati a meta de proteína hoje · +10 XP'}</button></section>
+  return `${dietCard(trainedToday)}
+  ${S.diet ? '' : `<section class="card col gap"><div class="row between"><h2>Meta de hoje</h2><small>${trainedToday ? 'dia de treino' : 'dia de descanso'}</small></div>${macros}</section>`}
+  <button class="${protToday ? 'ghost' : 'primary'}" data-a="protein" ${protToday ? 'disabled' : ''}>${protToday ? 'Proteína de hoje batida ✓' : 'Bati a meta de proteína hoje · +10 XP'}</button>
   <div class="sect"><h2>Receitas</h2></div>
   <div class="chips">${RECIPES.map((x, i) => `<button class="chip ${S.recipe === i ? 'on' : ''}" data-a="recipe" data-v="${i}">${x.tab}</button>`).join('')}</div>
   <section class="card recipe"><div class="rhead" style="background:${r.tint}"><b>${r.name}</b></div><div class="col gap pad">
@@ -368,6 +416,26 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-a]'); if (!t) return;
   const a = t.dataset.a, v = t.dataset.v;
   if (a === 'tab') { S.tab = v; S.editing = false; S.viewer = null; if (v === 'diario' && !S.photos) { S.photos = []; render(); await loadPhotos(); } render(); window.scrollTo(0, 0); return; }
+  if (a === 'diet-new' || a === 'diet-edit') {
+    const [w] = latest('Peso'), [g] = latest('Gordura');
+    S.dietEdit = structuredClone(S.diet || { ...DEFAULT_DIET, kg: w ? w.value : '', fat: g ? g.value : '' }); render(); return;
+  }
+  if (a === 'diet-cancel') { S.dietEdit = null; render(); return; }
+  if (a === 'dset') { S.dietEdit[t.dataset.k] = t.dataset.k === 'meals' ? Number(v) : v; render(); return; }
+  if (a === 'drestr') { const r = S.dietEdit.restr; S.dietEdit.restr = r.includes(v) ? r.filter((x) => x !== v) : [...r, v]; render(); return; }
+  if (a === 'dday') { S.dietDay = v; render(); return; }
+  if (a === 'diet-shop') { S.showShop = !S.showShop; render(); return; }
+  if (a === 'diet-save' || a === 'diet-shuffle') {
+    const next = a === 'diet-save' ? { ...S.dietEdit } : { ...S.diet, seed: (S.diet.seed || 1) + 1 };
+    if (a === 'diet-save') {
+      for (const k of ['age', 'kg', 'cm', 'fat', 'perWeek']) if (next[k] !== undefined && next[k] !== '') next[k] = Number(String(next[k]).replace(',', '.')) || '';
+      if (!next.kg || !next.cm) { toast('Preencha peso e altura.'); return; }
+    }
+    S.dietBusy = true; render();
+    try { await db.saveDiet(S.user, next); S.diet = next; S.dietEdit = null; S.dietBusy = false; render(); toast(a === 'diet-save' ? 'Sua dieta está pronta!' : 'Cardápio trocado!'); }
+    catch (err) { S.dietBusy = false; toast('Não salvei a dieta: ' + (err.message || err)); }
+    return;
+  }
   if (a === 'plan-new' || a === 'plan-edit') { S.planEdit = structuredClone(S.plan || DEFAULT_PLAN); render(); return; }
   if (a === 'plan-cancel') { S.planEdit = null; render(); return; }
   if (a === 'pgoal') { const g = S.planEdit.goals; S.planEdit.goals = g.includes(v) ? g.filter((x) => x !== v) : [...g, v]; render(); return; }
@@ -518,6 +586,7 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.dataset && e.target.dataset.dk && S.dietEdit) { S.dietEdit[e.target.dataset.dk] = e.target.value; return; }
   if (e.target.matches('[data-pace]') && S.planEdit) { S.planEdit.pace5k = e.target.value; return; }
   const ck = e.target.dataset && e.target.dataset.color;
   if (ck && S.draft) { S.draft[ck] = e.target.value; const st = document.getElementById('stage'); if (st) st.firstElementChild.outerHTML = stage(); return; }
@@ -568,7 +637,7 @@ async function boot() {
     await db.init();
     if (!boot.sub) { boot.sub = true; db.onAuthChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') boot(); }); }
     S.user = await db.currentUser();
-    if (S.user) { S.profile = await db.loadProfile(S.user); if (await db.migrateLocal(S.user, S.profile)) S.msg = 'Trouxe seus treinos do modo de teste!'; S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); S.plan = await db.loadPlan(S.user).catch(() => null); }
+    if (S.user) { S.profile = await db.loadProfile(S.user); if (await db.migrateLocal(S.user, S.profile)) S.msg = 'Trouxe seus treinos do modo de teste!'; S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); S.plan = await db.loadPlan(S.user).catch(() => null); S.diet = await db.loadDiet(S.user).catch(() => null); }
   } catch (err) { S.msg = 'Não consegui conectar: ' + (err.message || err); }
   S.loading = false; render(); if (S.user && S.msg) toast(S.msg);
   if (S.user && db.online && STRAVA_CLIENT_ID) {

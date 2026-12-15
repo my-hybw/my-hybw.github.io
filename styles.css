@@ -95,3 +95,4 @@ input[type=color]{padding:4px;height:46px}
 .exl{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}.exl li{color:var(--text)}.exl li span{display:block}.exl li.main span{font-weight:700}
 .pextra{color:var(--orange)}.pnote{color:var(--orange)}
 .howto{color:var(--lime);font-weight:700;text-decoration:none;white-space:nowrap}
+.meal{gap:8px}.mlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.mlist li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:6px}.mlist li span{color:var(--soft)}.mlist li b{white-space:nowrap}
