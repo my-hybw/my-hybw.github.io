@@ -299,6 +299,10 @@ function toast(m) { S.msg = m; render(); clearTimeout(toast.t); toast.t = setTim
 async function gainXp(n) { S.profile.xp = Math.max(0, S.profile.xp + n); await db.saveProfile(S.profile); }
 async function refresh() {
   [S.workouts, S.exams] = await Promise.all([db.listWorkouts(S.user), db.listExams(S.user)]);
+  // O XP é a soma dos treinos (inclusive os do Strava/Apple) + 20 por exame salvo. Corrige o total se ficou diferente.
+  const examSaves = new Set(S.exams.map((e) => (e.kind === 'bio' ? 'bio' + e.taken_on : 'b' + e.id))).size;
+  const total = S.workouts.reduce((a, w) => a + (w.xp || 0), 0) + 20 * examSaves;
+  if (S.profile && S.profile.xp !== total) { S.profile.xp = total; await db.saveProfile(S.profile); }
   S.rank = await db.ranking(S.profile);
 }
 
