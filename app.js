@@ -52,6 +52,7 @@ async function stravaRun(action, extra, silent) {
   S.stravaBusy = true; S.stravaErr = ''; render();
   try {
     const r = await db.strava(action, extra); S.strava = r;
+    if (action === 'connect' && !(r && r.connected)) throw new Error('o Strava autorizou, mas a conexão não ficou salva no Supabase. Rode o supabase-strava.sql no SQL Editor e atualize o código da função Strava.');
     if (r && r.xp) { S.profile = await db.loadProfile(S.user); S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; await refresh(); }
     S.stravaBusy = false;
     if (silent && !(r && r.added)) render(); else if (action !== 'status') toast(r && r.added ? `${r.added} treinos do Strava! +${r.xp} XP` : r && r.connected ? 'Strava em dia, nenhum treino novo.' : 'Strava desconectado.');
