@@ -22,7 +22,7 @@ nav button.on{color:var(--lime)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sect{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px}
 .pill{display:inline-flex;align-items:center;gap:6px;background:#1A1F27;border-radius:99px;padding:8px 12px;font-weight:700;font-family:'Space Grotesk',sans-serif}
-.stage{position:relative;border-radius:16px;background:radial-gradient(ellipse at 50% 55%,#2E3846,#1E2530 70%);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;margin-bottom:12px}
+.stage{position:relative;border-radius:16px;background:radial-gradient(ellipse at 50% 60%,#1c1c1c,#000 72%);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;margin-bottom:12px}
 .lvl{position:absolute;top:10px;left:10px;background:var(--bg);color:var(--lime);font-size:12px;padding:6px 12px}
 .bar{height:10px;background:#2A313C;border-radius:99px;overflow:hidden;margin:4px 0}.bar.thin{height:6px}.bar i{display:block;height:100%;background:var(--lime);border-radius:99px}
 .primary{background:var(--lime);color:#0F1217;font-weight:700;border-radius:14px;min-height:50px;padding:0 16px}.primary.sm{min-height:44px}
@@ -67,7 +67,7 @@ button:disabled{opacity:.7}
 .photo{background:var(--card2);border-radius:14px;padding:12px}.filebtn{display:flex;align-items:center;justify-content:center;background:var(--card);cursor:pointer;color:var(--text);font-size:14px}
 .pickimg{width:100%;border-radius:12px;cursor:crosshair;display:block}
 input[type=color]{padding:4px;height:46px}
-.banner.hero{height:230px}.banner.hero img{object-position:50% 2%}.banner.hero .cover-txt{bottom:14px;left:14px}.banner.hero h1{font-size:36px}.banner.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.75))}
+.banner.hero{height:230px}.banner.hero img{object-position:50% 30%}.banner.hero .cover-txt{bottom:14px;left:14px}.banner.hero h1{font-size:36px}.banner.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.75))}
 .photo-cta{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-size:14px;background:var(--lime);color:#0F1217;font-weight:700;min-height:50px;border-radius:14px}
 .row + .row{margin-top:10px}
 .steps{margin:0;padding-left:20px;color:var(--soft);display:flex;flex-direction:column;gap:4px;font-size:13px}
