@@ -1,3 +1,4 @@
+import { DAYS, MODS, GOALS, LEVELS, RUN_GOALS, DEFAULT_PLAN, generate } from './plan.js';
 import * as db from './data.js';
 import { STRAVA_CLIENT_ID } from './config.js';
 import { BRAND_STYLES, avatarSVG, hairThumb, SKINS, HAIRS, HAIR_STYLES, OUTFITS, EYE_SHAPES, EYE_COLORS, BROWS, MOUTHS, BODY_KEYS, PRESETS, DEFAULT_AVATAR } from './avatar.js';
@@ -9,7 +10,7 @@ const S = { user: null, profile: null, workouts: [], exams: [], rank: [], tab: '
 
 const KINDS = {
   'Musculação': { tint: '#5AA9FF', icon: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', dist: false },
-  'Corrida': { tint: '#C6F432', icon: 'M13 4a2 2 0 1 0 0 .1M7 21l3-6 3 2v4M10 15l1-5 4 3h4M8 10l3-2', dist: true },
+  'Corrida': { tint: 'var(--lime)', icon: 'M13 4a2 2 0 1 0 0 .1M7 21l3-6 3 2v4M10 15l1-5 4 3h4M8 10l3-2', dist: true },
   'Hyrox': { tint: '#FF9A62', icon: 'M13 2 4 14h7l-1 8 9-12h-7z', dist: true },
   // tipos que só chegam do Strava/Apple (não aparecem no formulário)
   'Caminhada': { tint: '#7FD1AE', icon: 'M13 4a2 2 0 1 0 0 .1M9 21l2-7 3 3v4M11 14l1-5 3 3h3', dist: true, extra: true },
@@ -51,7 +52,13 @@ const TABS = [['home', 'Início', 'M3 11l9-8 9 8M5 10v10h14V10'], ['treino', 'Tr
 const TITLES = { diario: ['Seus treinos', 'Meu diário'], home: ['Seu personagem', 'Início'], treino: ['Diário de treino', 'Treino'], saude: ['Seus exames', 'Saúde'], dieta: ['Plano alimentar', 'Dieta'], looks: ['Monte seu look', 'Looks'] };
 
 const ACCENTS = [['Lima', '#C6F432'], ['Laranja', '#FF9A62'], ['Rosa', '#F28DB2'], ['Azul', '#5AA9FF'], ['Lilás', '#B69CFF'], ['Branco', '#F2F4F7']];
-const applyAccent = () => { const c = (S.profile && S.profile.avatar && S.profile.avatar.accent) || '#C6F432'; document.documentElement.style.setProperty('--lime', c); };
+const applyAccent = () => {
+  const c = (S.profile && S.profile.avatar && S.profile.avatar.accent) || localStorage.getItem('hyb_accent') || '#C6F432';
+  document.documentElement.style.setProperty('--lime', c); localStorage.setItem('hyb_accent', c);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#0F1217';
+};
+applyAccent();
+const withExtras = (av) => ({ ...av, accent: S.profile.avatar.accent }); // salvar o avatar não apaga a cor do app
 const hex = (r, g, b) => '#' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
 const stravaAuthUrl = () => 'https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: STRAVA_CLIENT_ID, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'activity:read_all' });
 async function stravaRun(action, extra, silent) {
@@ -152,14 +159,15 @@ function viewTreino() {
   const rpeLabel = S.rpe <= 3 ? 'leve' : S.rpe <= 6 ? 'moderado' : S.rpe <= 8 ? 'forte' : 'máximo';
   const ws = realWorkouts();
   return `<div class="banner"><img src="img/capa-corrida.jpg" alt=""><b>Cada treino conta.</b></div>
-  <form class="card col gap" data-form="workout">
+  ${planCard()}
+  <form class="card col gap" data-form="workout" id="wform">
     <h2>Registrar treino</h2>
     <div class="chips">${Object.keys(KINDS).filter((n) => !KINDS[n].extra).map((n) => `<button type="button" class="chip ${S.kind === n ? 'on' : ''}" data-a="kind" data-v="${n}">${n}</button>`).join('')}</div>
-    <div class="grid2"><label>Duração (min)<input name="duration" type="number" inputmode="numeric" min="1" max="600" required value="60"></label>
+    <div class="grid2"><label>Duração (min)<input name="duration" type="number" inputmode="numeric" min="1" max="600" required value="${(S.prefill && S.prefill.dur) || 60}"></label>
     ${k.dist ? '<label>Distância (km)<input name="distance" type="number" inputmode="decimal" step="0.1" min="0" max="200" placeholder="8"></label>' : '<label>Séries (opcional)<input name="sets" type="number" inputmode="numeric" min="0" placeholder="18"></label>'}</div>
     <div class="row between"><small>Esforço percebido (RPE)</small><b>${S.rpe}/10 · ${rpeLabel}</b></div>
     <div class="rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="${n === S.rpe ? 'on' : ''}" data-a="rpe" data-v="${n}">${n}</button>`).join('')}</div>
-    <label>Anotação<input name="note" maxlength="80" placeholder="Ex.: 5x5 agachamento, wall balls"></label>
+    <label>Anotação<input name="note" maxlength="80" placeholder="Ex.: 5x5 agachamento, wall balls" value="${esc((S.prefill && S.prefill.note) || '')}"></label>
     <button class="primary" type="submit">Salvar treino</button>
   </form>
   ${db.online && STRAVA_CLIENT_ID ? `<section class="card col gap"><div class="row between"><h2>Strava</h2><small>${S.strava && S.strava.connected ? 'conectado' : 'não conectado'}</small></div>
@@ -173,6 +181,43 @@ function viewTreino() {
     <label class="filebtn photo-cta">${S.importing ? esc(S.importing) : 'Escolher arquivo do Saúde'}<input type="file" accept=".zip,.xml,application/zip,text/xml" data-health hidden></label>
     <small>Trazemos corridas, musculação e treinos funcionais dos últimos 60 dias, sem repetir. O arquivo é lido só no seu celular.</small></section>
   <button class="diary-cta" data-a="tab" data-v="diario"><span class="col"><b>Meu diário de treinos</b><small>${ws.length} treinos · fotos, estatísticas e mais</small></span>${icon('M9 6l6 6-6 6', 'currentColor', 22)}</button>`;
+}
+
+// ---------- Monte seu treino ----------
+const MOD_TINT = { musc: '#5AA9FF', run: 'var(--lime)', hyrox: '#FF9A62' };
+const KIND_MOD = { 'Musculação': 'musc', 'Corrida': 'run', 'Hyrox': 'hyrox' };
+function planBuilder() {
+  const d = S.planEdit;
+  return `<section class="card col gap planb"><div class="row between"><h2>Monte seu treino</h2><button class="linkbtn muted" data-a="plan-cancel">Cancelar</button></div>
+    <small>1. Quais são seus objetivos? (pode marcar vários)</small>
+    <div class="chips wrap">${GOALS.map(([k, n]) => `<button class="chip ${d.goals.includes(k) ? 'on' : ''}" data-a="pgoal" data-v="${k}">${n}</button>`).join('')}</div>
+    <small>2. Seu nível</small>
+    <div class="chips">${LEVELS.map((n, i) => `<button class="chip ${d.level === i ? 'on' : ''}" data-a="plevel" data-v="${i}">${n}</button>`).join('')}</div>
+    <small>3. O que você faz em cada dia?</small>
+    <div class="pdays"><span></span>${MODS.map(([, n]) => `<small class="c">${n.replace(' (aula)', '')}</small>`).join('')}
+      ${DAYS.map((dn, i) => `<b>${dn}</b>${MODS.map(([m]) => `<button class="pd ${d.days[i].includes(m) ? 'on' : ''}" style="--t:${MOD_TINT[m]}" data-a="pday" data-v="${i}:${m}" aria-label="${dn} ${m}">${d.days[i].includes(m) ? icon('M5 12l5 5 9-10', '#0F1217', 16) : ''}</button>`).join('')}`).join('')}</div>
+    <small class="hint">Hyrox fica marcado como aula, sem treino montado.</small>
+    <small>4. Tempo de musculação</small>
+    <div class="chips">${[45, 60, 75].map((m) => `<button class="chip ${d.dur === m ? 'on' : ''}" data-a="pdur" data-v="${m}">${m} min</button>`).join('')}</div>
+    <small>5. Meta de corrida</small>
+    <div class="chips">${RUN_GOALS.map(([k, n]) => `<button class="chip ${d.runGoal === k ? 'on' : ''}" data-a="prun" data-v="${k}">${n}</button>`).join('')}</div>
+    <label>Seu tempo nos 5 km (opcional, ex.: 28:30)<input data-pace inputmode="numeric" placeholder="mm:ss" value="${esc(d.pace5k || '')}"></label>
+    <small class="hint">Com o tempo dos 5 km eu calculo o ritmo de cada treino. Sem ele, uso o esforço (RPE).</small>
+    <button class="primary" data-a="plan-save">${S.planBusy ? 'Montando…' : 'Gerar meu treino'}</button></section>`;
+}
+function planCard() {
+  if (S.planEdit) return planBuilder();
+  if (!S.plan) return `<button class="plan-cta" data-a="plan-new"><span class="plus">+</span><span class="col"><b>Monte seu treino</b><small>Escolha objetivos e dias, e o app monta sua semana de musculação e corrida.</small></span></button>`;
+  const week = generate(S.plan), today = (new Date().getDay() + 6) % 7, sel = S.planDay ?? today, w = week[sel];
+  return `<section class="card col gap"><div class="row between"><h2>Seu treino da semana</h2><button class="linkbtn" data-a="plan-edit">Editar</button></div>
+    <div class="wstrip">${week.map((x) => `<button class="wd ${x.i === sel ? 'on' : ''} ${x.i === today ? 'today' : ''}" data-a="pday-sel" data-v="${x.i}"><small>${x.day}</small><span>${x.rest ? '<i class="rest"></i>' : x.sessions.map((s2) => `<i style="background:${MOD_TINT[KIND_MOD[s2.kind]]}"></i>`).join('')}</span></button>`).join('')}</div>
+    ${w.rest ? '<p class="hint">Dia de descanso. Alongue, durma bem e coma direitinho.</p>' : ''}
+    ${w.note ? `<small class="pnote">${w.note}</small>` : ''}
+    ${w.sessions.map((s2, k) => `<div class="psess" style="--t:${MOD_TINT[KIND_MOD[s2.kind]]}"><div class="row between"><div class="col"><small class="kick">${s2.kind}</small><b>${esc(s2.title)}</b></div><small>~${s2.minutes} min</small></div>
+      ${s2.items.length ? `<ol class="exl">${s2.items.map((e) => `<li class="${e.main ? 'main' : ''}"><span>${esc(e.name)}</span>${e.sets ? `<small>${e.sets}× ${e.reps} · descanso ${e.rest}</small>` : ''}</li>`).join('')}</ol>` : ''}
+      ${s2.extra ? `<small class="pextra">${esc(s2.extra)}</small>` : ''}<small>${esc(s2.tip)}</small>
+      <button class="ghost" data-a="plan-log" data-v="${sel}:${k}">Fiz esse treino</button></div>`).join('')}
+    <button class="linkbtn muted" data-a="plan-shuffle">Trocar os exercícios</button></section>`;
 }
 
 // ---------- Meu diário ----------
@@ -321,6 +366,28 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-a]'); if (!t) return;
   const a = t.dataset.a, v = t.dataset.v;
   if (a === 'tab') { S.tab = v; S.editing = false; S.viewer = null; if (v === 'diario' && !S.photos) { S.photos = []; render(); await loadPhotos(); } render(); window.scrollTo(0, 0); return; }
+  if (a === 'plan-new' || a === 'plan-edit') { S.planEdit = structuredClone(S.plan || DEFAULT_PLAN); render(); return; }
+  if (a === 'plan-cancel') { S.planEdit = null; render(); return; }
+  if (a === 'pgoal') { const g = S.planEdit.goals; S.planEdit.goals = g.includes(v) ? g.filter((x) => x !== v) : [...g, v]; render(); return; }
+  if (a === 'plevel') { S.planEdit.level = Number(v); render(); return; }
+  if (a === 'pdur') { S.planEdit.dur = Number(v); render(); return; }
+  if (a === 'prun') { S.planEdit.runGoal = v; render(); return; }
+  if (a === 'pday') { const [i, m] = v.split(':'), d = S.planEdit.days[i]; S.planEdit.days[i] = d.includes(m) ? d.filter((x) => x !== m) : [...d, m]; render(); return; }
+  if (a === 'pday-sel') { S.planDay = Number(v); render(); return; }
+  if (a === 'plan-save' || a === 'plan-shuffle') {
+    const next = a === 'plan-save' ? S.planEdit : { ...S.plan, seed: (S.plan.seed || 1) + 1 };
+    if (a === 'plan-save' && !next.days.some((d) => d.length)) { toast('Marque pelo menos um dia de treino.'); return; }
+    S.planBusy = true; render();
+    try { await db.savePlan(S.user, next); S.plan = next; S.planEdit = null; S.planDay = null; S.planBusy = false; render(); toast(a === 'plan-save' ? 'Seu treino está pronto!' : 'Exercícios trocados!'); }
+    catch (err) { S.planBusy = false; toast('Não salvei o plano: ' + (err.message || err)); }
+    return;
+  }
+  if (a === 'plan-log') {
+    const [d, k] = v.split(':').map(Number), s2 = generate(S.plan)[d].sessions[k];
+    S.kind = s2.kind; S.prefill = { dur: s2.minutes, note: s2.title }; render();
+    const f = document.getElementById('wform'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   if (a === 'dfilter') { S.dfilter = v; render(); return; }
   if (a === 'wedit') { S.editW = v; render(); return; }
   if (a === 'wedit-cancel') { S.editW = null; render(); return; }
@@ -340,7 +407,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'resetcolors') { delete S.draft.topHex; delete S.draft.botHex; render(); return; }
   if (a === 'accent') { S.profile.avatar = { ...S.profile.avatar, accent: v }; applyAccent(); await db.saveProfile(S.profile); render(); return; }
   if (a === 'preset') { S.draft.body = { ...PRESETS[Number(v)][1] }; render(); return; }
-  if (a === 'save-avatar') { S.profile.avatar = S.draft; S.editing = false; S.draft = null; await db.saveProfile(S.profile); S.rank = await db.ranking(S.profile); toast('Avatar salvo!'); return; }
+  if (a === 'save-avatar') { S.profile.avatar = withExtras(S.draft); S.editing = false; S.draft = null; await db.saveProfile(S.profile); S.rank = await db.ranking(S.profile); toast('Avatar salvo!'); return; }
   if (a === 'kind') { S.kind = v; render(); return; }
   if (a === 'rpe') { S.rpe = Number(v); render(); return; }
   if (a === 'etype') { S.examType = v; render(); return; }
@@ -430,7 +497,7 @@ document.addEventListener('change', (e) => {
     const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = async () => {
       const sc = Math.min(1, 480 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.draft.image = c.toDataURL('image/jpeg', 0.8); S.draft.useDrawn = false;
-      S.profile.avatar = { ...S.draft }; await db.saveProfile(S.profile); toast('Imagem de avatar salva!'); }; img.src = rd.result; };
+      S.profile.avatar = withExtras(S.draft); await db.saveProfile(S.profile); toast('Imagem de avatar salva!'); }; img.src = rd.result; };
     rd.readAsDataURL(e.target.files[0]); return;
   }
   if (e.target.matches('[data-wphoto]') && e.target.files.length) { uploadPhotos(e.target.dataset.wphoto, [...e.target.files]); return; }
@@ -442,13 +509,14 @@ document.addEventListener('change', (e) => {
     const small = new Image(); small.onload = async () => {
       S.photoImg = small; S.pick = 'skin';
       const ac = autoColors(small);
-      if (ac && S.draft) { if (ac.skin) S.draft.skinHex = ac.skin; if (ac.hair) S.draft.hairHex = ac.hair; S.profile.avatar = { ...S.draft }; await db.saveProfile(S.profile); toast('Pronto! Peguei sua cor de pele e de cabelo da foto.'); }
+      if (ac && S.draft) { if (ac.skin) S.draft.skinHex = ac.skin; if (ac.hair) S.draft.hairHex = ac.hair; S.profile.avatar = withExtras(S.draft); await db.saveProfile(S.profile); toast('Pronto! Peguei sua cor de pele e de cabelo da foto.'); }
       else toast('Não achei o rosto direitinho. Toque na sua pele e depois no cabelo na foto.');
     }; small.src = S.photo; }; img.src = rd.result; };
   rd.readAsDataURL(e.target.files[0]);
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.matches('[data-pace]') && S.planEdit) { S.planEdit.pace5k = e.target.value; return; }
   const ck = e.target.dataset && e.target.dataset.color;
   if (ck && S.draft) { S.draft[ck] = e.target.value; const st = document.getElementById('stage'); if (st) st.firstElementChild.outerHTML = stage(); return; }
   const k = e.target.dataset && e.target.dataset.body; if (!k || !S.draft) return;
@@ -470,7 +538,7 @@ document.addEventListener('submit', async (e) => {
       const dur = Number(fd.duration), xp = 40 + S.rpe * 8 + Math.min(60, Math.round(dur / 2));
       const note = [fd.note, fd.sets ? fd.sets + ' séries' : ''].filter(Boolean).join(' · ');
       await db.addWorkout(S.user, { kind: S.kind, duration_min: dur, distance_km: fd.distance ? Number(fd.distance) : null, rpe: S.rpe, note: note || null, xp });
-      await gainXp(xp); await refresh(); toast(`Treino salvo! +${xp} XP`); return;
+      S.prefill = null; await gainXp(xp); await refresh(); toast(`Treino salvo! +${xp} XP`); return;
     }
     if (f.dataset.form === 'wedit') {
       const id = S.workouts.find((x) => String(x.id) === f.dataset.v).id;
@@ -498,7 +566,7 @@ async function boot() {
     await db.init();
     if (!boot.sub) { boot.sub = true; db.onAuthChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') boot(); }); }
     S.user = await db.currentUser();
-    if (S.user) { S.profile = await db.loadProfile(S.user); if (await db.migrateLocal(S.user, S.profile)) S.msg = 'Trouxe seus treinos do modo de teste!'; S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); }
+    if (S.user) { S.profile = await db.loadProfile(S.user); if (await db.migrateLocal(S.user, S.profile)) S.msg = 'Trouxe seus treinos do modo de teste!'; S.profile.avatar = { ...DEFAULT_AVATAR, ...(S.profile.avatar || {}), brand: S.profile.brand || 0 }; applyAccent(); await refresh(); S.plan = await db.loadPlan(S.user).catch(() => null); }
   } catch (err) { S.msg = 'Não consegui conectar: ' + (err.message || err); }
   S.loading = false; render(); if (S.user && S.msg) toast(S.msg);
   if (S.user && db.online && STRAVA_CLIENT_ID) {

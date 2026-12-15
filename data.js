@@ -161,3 +161,15 @@ export async function strava(action, extra = {}) {
   if (error) { let msg = error.message; try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch {} throw new Error(msg); }
   return data;
 }
+
+// Plano de treino ("Monte seu treino"): fica guardado só pra própria pessoa (dados da conta), sem tabela nova.
+export async function loadPlan(user) {
+  if (!online) return lget().plan || null;
+  const { data } = await sb.auth.getUser();
+  return (data && data.user && data.user.user_metadata && data.user.user_metadata.plan) || null;
+}
+export async function savePlan(user, plan) {
+  if (!online) { const d = lget(); d.plan = plan; lset(d); return; }
+  const { error } = await sb.auth.updateUser({ data: { plan } });
+  if (error) throw new Error(error.message);
+}
